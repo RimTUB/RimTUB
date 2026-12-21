@@ -10,8 +10,8 @@ import pyrogram
 import inspect
 
 
-from pyromod import patch_into, should_patch
-import pyromod
+from kurimod import patch_into, should_patch
+import kurimod
 
 @patch_into(pyrogram.handlers.callback_query_handler.CallbackQueryHandler)
 class NCallbackQueryHandler():
@@ -44,12 +44,12 @@ class NCallbackQueryHandler():
             await self.original_callback(query, *args)
 
 
-from pyromod.config import config
+from kurimod.config import config
 
 from utils.helplist import *
 from utils.scripts import get_root, install_requirements, read_yaml
-config.disable_startup_logs = True  # settings in this shit (pyromod) don't work
-from pyromod import Client
+config.disable_startup_logs = True  # settings in this shit (kurimod) don't work
+from kurimod import Client
 
 from .misc import NCmd, helplist, clients
 from .exceptions import LoadError

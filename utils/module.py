@@ -17,8 +17,8 @@ import os
 from logging import Logger
 
 
-from pyromod.config import config
-config.disable_startup_logs = True  # settings in this shit (pyromod) does't work
+from kurimod.config import config
+config.disable_startup_logs = True  # settings in this shit (kurimod) does't work
 
 from utils.helplist import *
 from utils.scripts import get_root
