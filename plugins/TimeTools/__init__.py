@@ -108,7 +108,7 @@ async def main(app: Client, mod: Module):
         if len(msg.command) == 1:
             return await msg.edit(f"{emoji(5240241223632954241, '🚫')} Неверный ввод данных!")
 
-        await msg.edit("{emoji(5231012545799666522, '🔍')} Ищу Ваш город...")
+        await msg.edit(f"{emoji(5231012545799666522, '🔍')} Ищу Ваш город...")
 
         town = msg.text.split(maxsplit=1)[1]
 

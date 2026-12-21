@@ -1,5 +1,5 @@
 module_name: Weather
-version: 1.0.1
+version: 2.0.0
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
     - 2.2
@@ -19,12 +19,6 @@ sections:
                   - {text: город, req: Yes}
               description: Посмотреть погоду
 
-requirements:
-    python_weather:
-        check: import python_weather; assert python_weather.__version__ == "1.0.3"
-        install: python-weather==1.1.2
-    googletrans:
-        check: import googletrans; assert googletrans.__version__ == "3.1.0-alpha"
-        install: googletrans==3.1.0a0
+requirements: ~
     
 
