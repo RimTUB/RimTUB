@@ -1,12 +1,11 @@
 module_name: Translate
-version: 1.1.4
-native_RimTUB_version: 2.2
+version: 2.0.0
+native_RimTUB_version: 2.4
 available_RimTUB_versions:
-    - 2.2
-    - 2.2.1
-    - dev-2.2.1
+    - 2.4
+    - dev-2.4
 online_check_RimTUB_versions: Off
-description: Google переводчик
+description: Переводчик с несколькими провайдерами и автоматическим fallback
 author: "built-in (@RimMirK)"
 sections:
     _:
@@ -16,20 +15,35 @@ sections:
               arguments:
                   - {text: целевой язык, req: true}
                   - {text: текст/ответ, req: true}
-              description: Перевести текст
+              description: Перевести текст через автоматический fallback
             - names: [trf, translatefrom, trfrom]
               arguments:
-                  - {text: Язык оригинала, req: true}
+                  - {text: язык оригинала, req: true}
                   - {text: целевой язык, req: true}
                   - {text: текст/ответ, req: true}
-              description: Перевести текст
+              description: Перевести текст с указанным исходным языком
+            - names: [trp, translateprovider]
+              arguments:
+                  - {text: провайдер, req: true}
+                  - {text: целевой язык, req: true}
+                  - {text: текст/ответ, req: true}
+              description: Перевести через выбранного провайдера
             - names: [trlangs]
               arguments: []
-              description: Список языков и их код
+              description: Список языков и их кодов
+            - names: [trproviders]
+              arguments: []
+              description: Список провайдеров перевода
+            - names: [trset, trtoken]
+              arguments:
+                  - {text: deepl/deepl-pro, req: true}
+                  - {text: токен, req: true}
+              description: Сохранить токен DeepL в локальном конфиге модуля
+            - names: [trdel, trcleartoken]
+              arguments: []
+              description: Удалить локальный токен DeepL
+            - names: [trconfig]
+              arguments: []
+              description: Показать состояние локальных настроек переводчика
 
-
-requirements:
-    googletrans:
-        check: import googletrans; assert googletrans.__version__ == "3.1.0-alpha"
-        install: googletrans==3.1.0a0
-
+requirements: ~

@@ -1,74 +1,287 @@
-from traceback import print_exc
+import asyncio
+import json
+import os
+from html import escape
+from pathlib import Path
+
+import aiohttp
+
 from utils import *
-from googletrans import Translator, LANGUAGES
+from .languages import (
+    DEEPL_FALLBACK_LANGUAGES,
+    GOOGLE_LANGUAGES,
+    LANGUAGE_NAMES,
+    MYMEMORY_LANGUAGES,
+    POPULAR_ALIASES,
+)
 
 
-def extract_text(msg, offset):
-    if msg.text:
-        if offset == 2:
-            _, _, *text = msg.text.split(maxsplit=2)
-        elif offset == 3:
-            _, _, _, *text = msg.text.split(maxsplit=3)
-        text = " ".join(text) if text else None
-    if text:
-        return text
-    if getattr(msg.quote, 'text', None):
-        return getattr(msg.quote, 'text', None)
-    elif msg.reply_to_message and msg.reply_to_message.text:
+DEEPL_HOSTS = {
+    "free": "https://api-free.deepl.com",
+    "pro": "https://api.deepl.com",
+}
+GOOGLE_URL = "https://translate.googleapis.com/translate_a/single"
+MYMEMORY_URL = "https://api.mymemory.translated.net/get"
+
+
+def _read_local_config(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+
+
+def _write_local_config(path: Path, config):
+    path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def _language(value, source=False):
+    value = value.strip().replace("_", "-")
+    lowered = value.casefold()
+    if source and lowered in {"auto", "авто", "определить", "определение"}:
+        return None
+    for code, aliases in POPULAR_ALIASES.items():
+        if lowered == code.casefold() or lowered in aliases.casefold().split():
+            return code
+    if lowered == "zh":
+        return "zh-CN"
+    if lowered in {"zh-cn", "zh-tw", "en-gb", "en-us", "pt-br", "pt-pt"}:
+        return lowered
+    return value.lower() if len(value) <= 5 else value
+
+
+def _extract_text(msg, offset):
+    raw = msg.text or msg.caption or ""
+    parts = raw.split(maxsplit=offset)
+    if len(parts) > offset:
+        return parts[offset].strip()
+    if getattr(msg.quote, "text", None):
+        return msg.quote.text
+    if msg.reply_to_message and msg.reply_to_message.text:
         return msg.reply_to_message.text
-    elif msg.reply_to_message and msg.reply_to_message.caption:
+    if msg.reply_to_message and msg.reply_to_message.caption:
         return msg.reply_to_message.caption
     return None
 
+
+def _deepl_settings(config_path: Path):
+    config = _read_local_config(config_path).get("deepl") or {}
+    return config.get("auth_key"), config.get("plan", "free")
+
+
+async def _deepl(session, text, target, source, config_path):
+    auth_key, plan = _deepl_settings(config_path)
+    if not auth_key:
+        raise RuntimeError("DeepL не настроен: используй .trset deepl <токен>")
+    base_url = DEEPL_HOSTS.get(plan, DEEPL_HOSTS["free"])
+    data = {"text": text, "target_lang": target.upper()}
+    if source:
+        data["source_lang"] = source.upper()
+    headers = {"Authorization": f"DeepL-Auth-Key {auth_key}"}
+    async with session.post(f"{base_url}/v2/translate", data=data, headers=headers) as response:
+        response.raise_for_status()
+        payload = await response.json()
+    translation = (payload.get("translations") or [{}])[0]
+    return translation.get("text"), translation.get("detected_source_language", source or "?")
+
+
+async def _google(session, text, target, source, config_path):
+    params = {"client": "gtx", "sl": source or "auto", "tl": target.lower(), "dt": "t", "q": text}
+    async with session.get(GOOGLE_URL, params=params) as response:
+        response.raise_for_status()
+        payload = await response.json(content_type=None)
+    translated = "".join(part[0] for part in (payload[0] or []) if part and part[0])
+    if not translated:
+        raise RuntimeError("Google не вернул перевод")
+    return translated, payload[2] if len(payload) > 2 and payload[2] else (source or "?")
+
+
+async def _mymemory(session, text, target, source, config_path):
+    source_code = source or "autodetect"
+    params = {"q": text, "langpair": f"{source_code}|{target}"}
+    async with session.get(MYMEMORY_URL, params=params) as response:
+        response.raise_for_status()
+        payload = await response.json(content_type=None)
+    response_data = payload.get("responseData") or {}
+    translated = response_data.get("translatedText")
+    if not translated:
+        raise RuntimeError("MyMemory не вернул перевод")
+    return translated, response_data.get("detectedLanguage", source or "?")
+
+
+PROVIDERS = {"deepl": _deepl, "google": _google, "mymemory": _mymemory}
+
+
+async def _translate(session, text, target, source, config_path, provider=None):
+    names = [provider] if provider else ["deepl", "google", "mymemory"]
+    errors = []
+    for name in names:
+        translator = PROVIDERS.get(name)
+        if translator is None:
+            errors.append(f"{name}: неизвестный провайдер")
+            continue
+        try:
+            result, detected_source = await translator(session, text, target, source, config_path)
+            if result:
+                return result, detected_source, name
+        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, KeyError) as error:
+            errors.append(f"{name}: {error}")
+    raise RuntimeError("; ".join(errors) or "нет доступных провайдеров")
+
+
+async def _deepl_catalog(session, config_path):
+    auth_key, plan = _deepl_settings(config_path)
+    if not auth_key:
+        return DEEPL_FALLBACK_LANGUAGES
+    base_url = DEEPL_HOSTS.get(plan, DEEPL_HOSTS["free"])
+    headers = {"Authorization": f"DeepL-Auth-Key {auth_key}"}
+    async with session.get(f"{base_url}/v2/languages?type=target", headers=headers) as response:
+        response.raise_for_status()
+        payload = await response.json()
+    return {item["language"].lower() for item in payload if item.get("language")}
+
+
+def _catalog_lines(catalog):
+    lines = []
+    for language in sorted(catalog):
+        name = LANGUAGE_NAMES.get(language, language)
+        aliases = POPULAR_ALIASES.get(language)
+        alias_text = f" · {aliases}" if aliases else ""
+        lines.append(f"{code(language)} — {escape(name)}{escape(alias_text)}")
+    return "\n".join(lines)
+
+
+def _catalog_messages(title, catalog, limit=3800):
+    chunks = []
+    current = []
+    for line in _catalog_lines(catalog).splitlines():
+        candidate = "\n".join(current + [line])
+        rendered = f"<b>{title}</b>\n{bq(candidate, expandable=True, escape_html=False)}"
+        if current and len(rendered) > limit:
+            chunks.append("\n".join(current))
+            current = [line]
+        else:
+            current.append(line)
+    if current:
+        chunks.append("\n".join(current))
+    if not chunks:
+        return [f"<b>{title}</b>\n{bq('Список языков пуст', expandable=True)}"]
+    return [
+        f"<b>{title}</b>\n{bq(chunk, expandable=True, escape_html=False)}"
+        for chunk in chunks
+    ]
+
+
+def _provider_status(config_path):
+    auth_key, plan = _deepl_settings(config_path)
+    return (
+        f"DeepL: {'настроен (' + plan + ')' if auth_key else 'не настроен'}\n"
+        "Google: доступен без токена\n"
+        "MyMemory: доступен без токена"
+    )
+
+
 async def main(app: Client, mod: Module):
-
-    
-    translator = Translator()
-
+    config_path = mod.path / ".translate-config.json"
     cmd = mod.cmd
 
-    LANGS = ''
-    for key, lang in LANGUAGES.items():
-        LANGS += f"{code(key)}: {lang}\n"
+    async def run_translation(msg, source, target, text, provider=None):
+        if not text:
+            return await msg.edit(f"{emoji(5465665476971471368, '❌')} Укажи текст или ответь на сообщение")
+        if not target:
+            return await msg.edit(
+                f"{emoji(5465665476971471368, '❌')} Укажи целевой язык, например "
+                f"{code(f'{Config.PREFIX}tr en текст')}"
+            )
+        target = _language(target)
+        source = _language(source, source=True) if source else None
+        await msg.edit(f"{emoji(5821116867309210830, '⏳')} Перевожу...")
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
+                translated, detected_source, used_provider = await _translate(
+                    session, text, target, source, config_path, provider
+                )
+            return await msg.edit(
+                f"{b(detected_source.upper())}:\n{bq(text)}\n"
+                f"{b(target.upper())}:\n{bq(translated)}\n"
+                f"<i>провайдер: {used_provider}</i>"
+            )
+        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as error:
+            mod.logger.error("Translation failed", exc_info=True)
+            return await msg.edit(f"{emoji(5465665476971471368, '❌')} Перевод не удался:\n{bq(str(error))}")
 
-    @cmd(['tr', 'translate'])
+    @cmd(["tr", "translate"])
     async def _tr(_, msg):
-        try:
-            _, ln, *__ = msg.text.split(maxsplit=2)
-            
-            text = extract_text(msg, 2)
-            if text is None:
-                return await msg.edit("Неверный ввод данных! 1")
-        
-            tr = translator.translate(text, ln)
-            await msg.edit(
-                f"{b(tr.src)}:\n{bq(text)}\n{b(tr.dest)}:\n{bq(tr.text)}"
-            )
-        except Exception as e:
-            print_exc()
-            if 'text' not in locals().keys():
-                return await msg.edit("Неверный ввод данных! 2 ")
-            await msg.edit(f"{bq(text)}\n{b(f'{e.__class__.__name__}')}: {bq(str(e))}")
-            
-    @cmd(['trf', 'translatefrom', 'trfrom'])
+        parts = (msg.text or msg.caption or "").split(maxsplit=2)
+        await run_translation(msg, None, parts[1] if len(parts) > 1 else None, _extract_text(msg, 2))
+
+    @cmd(["trf", "translatefrom", "trfrom"])
     async def _trf(_, msg):
-        _, src, ln, *__ = (msg.text or msg.caption).split(maxsplit=3)
+        parts = (msg.text or msg.caption or "").split(maxsplit=3)
+        await run_translation(msg, parts[1] if len(parts) > 1 else None, parts[2] if len(parts) > 2 else None, _extract_text(msg, 3))
 
-        text = extract_text(msg, 3)
-        if text is None:
-            return await msg.edit("Неверный ввод данных! 1")
-        
-        try:
-            tr = translator.translate(text, ln, src)
-            await msg.edit(
-                f"{b(tr.src)}:\n{bq(text)}\n{b(tr.dest)}:\n{bq(tr.text)}"
-            )
-        except Exception as e:
-            if 'text' not in locals().keys():
-                return await msg.edit("Неверный ввод данных!")
-            await msg.edit(f"{bq(text)}\n{b(f'{e.__class__.__name__}')}: {bq(str(e))}")
+    @cmd(["trp", "translateprovider"])
+    async def _trp(_, msg):
+        parts = (msg.text or msg.caption or "").split(maxsplit=3)
+        await run_translation(msg, None, parts[2] if len(parts) > 2 else None, _extract_text(msg, 3), parts[1].lower() if len(parts) > 1 else None)
 
-    @cmd('trlangs')
+    @cmd(["trset", "trtoken"])
+    async def _trset(_, msg):
+        parts = (msg.text or msg.caption or "").split(maxsplit=2)
+        if len(parts) < 3 or parts[1].lower() not in {"deepl", "deepl-free", "deepl-pro"}:
+            return await msg.edit(f"Используй {code(f'{Config.PREFIX}trset deepl <токен>')}")
+        provider, token = parts[1].lower(), parts[2].strip()
+        config = _read_local_config(config_path)
+        config["deepl"] = {"auth_key": token, "plan": "pro" if provider == "deepl-pro" else "free"}
+        _write_local_config(config_path, config)
+        await msg.edit("✅ Токен DeepL сохранён локально. Сам токен не показываю.")
+
+    @cmd(["trdel", "trcleartoken"])
+    async def _trdel(_, msg):
+        config = _read_local_config(config_path)
+        config.pop("deepl", None)
+        _write_local_config(config_path, config)
+        await msg.edit("✅ Локальный токен DeepL удалён.")
+
+    @cmd("trconfig")
+    async def _trconfig(_, msg):
+        await msg.edit(f"<b>Настройки Translate</b>\n\n{_provider_status(config_path)}\n\nКонфиг: локальный файл модуля")
+
+    @cmd("trlangs")
     async def _trlangs(_, msg):
-        await msg.edit(b("Доступные языки:\n")+LANGS) 
-        
+        requested = (msg.text or "").split(maxsplit=1)
+        provider = requested[1].lower() if len(requested) > 1 else None
+        if provider not in {None, "deepl", "google", "mymemory"}:
+            return await msg.edit("Провайдеры: <code>deepl</code>, <code>google</code>, <code>mymemory</code>")
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+                catalogs = {"deepl": await _deepl_catalog(session, config_path)} if provider == "deepl" else {
+                    "google": GOOGLE_LANGUAGES, "mymemory": MYMEMORY_LANGUAGES
+                } if provider else {
+                    "google": GOOGLE_LANGUAGES, "mymemory": MYMEMORY_LANGUAGES,
+                    "deepl": await _deepl_catalog(session, config_path),
+                }
+            if provider is None:
+                summary = "\n".join(
+                    f"<b>{name}</b>: <code>{len(catalog)}</code> языков — {code(f'{Config.PREFIX}trlangs {name.lower()}')}"
+                    for name, catalog in (("DeepL", catalogs["deepl"]), ("Google", catalogs["google"]), ("MyMemory", catalogs["mymemory"]))
+                )
+                return await msg.edit(f"<b>Каталоги языков по провайдерам</b>\n\n{summary}")
+            messages = _catalog_messages(f"{provider.capitalize()}: языки и алиасы", catalogs[provider])
+            await msg.edit(messages[0])
+            for message in messages[1:]:
+                await msg.reply(message)
+        except (aiohttp.ClientError, asyncio.TimeoutError) as error:
+            await msg.edit(f"Не удалось загрузить каталог {provider or 'языков'}: {b(error.__class__.__name__)}")
+
+    @cmd("trproviders")
+    async def _trproviders(_, msg):
+        await msg.edit(
+            f"<b>Провайдеры перевода</b>\n\n{_provider_status(config_path)}\n\n"
+            f"Настроить DeepL: {code(f'{Config.PREFIX}trset deepl <токен>')}\n"
+            f"Каталоги языков: {code(f'{Config.PREFIX}trlangs')}"
+        )
