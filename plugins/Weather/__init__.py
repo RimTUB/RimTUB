@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 
 import aiohttp
 from pyrogram.types import Message as M
@@ -78,6 +79,15 @@ def _location_name(location):
     return ", ".join(filter(None, parts))
 
 
+def _format_local_time(value):
+    if not value:
+        return "—"
+    try:
+        return datetime.fromisoformat(value).strftime("%d.%m.%Y %H:%M")
+    except ValueError:
+        return value
+
+
 async def main(app: Client, mod: Module):
     cmd = mod.cmd
 
@@ -108,7 +118,7 @@ async def main(app: Client, mod: Module):
             temperature_unit = units.get("temperature_2m", "°C")
             text = (
                 f"🌤 <b>Погода в {_location_name(location)}</b>\n"
-                f"🕒 Местное время: {b(current.get('time', '—'))}\n\n"
+                f"🕒 Местное время: {b(_format_local_time(current.get('time')))}\n\n"
                 f"{condition.capitalize()}\n"
                 f"🌡 Температура: {b(_value(current.get('temperature_2m'), temperature_unit))}\n"
                 f"🤝 Ощущается как: {b(_value(current.get('apparent_temperature'), temperature_unit))}\n"
