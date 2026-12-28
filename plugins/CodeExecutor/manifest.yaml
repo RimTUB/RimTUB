@@ -54,8 +54,5 @@ sections:
               description: Запустить код на Java
 
 
-requirements:
-    aiohttp:
-        check: import aiohttp; assert aiohttp.__version__ == "3.11.16"
-        install: aiohttp==3.11.16
+requirements: ~
 

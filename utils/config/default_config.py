@@ -29,6 +29,7 @@ class DefaultConfig:
 
     DMF_TIMEOUT: int|float = 5
     DML_TIMEOUT: int|float = 5
+    MIN_INSTALL_FREE_BYTES: int = 100 * 1024 * 1024
 
     CHECK_HASH_URL: str = "https://rimtub.pp.ua/api/checkHash/{hash}"
     DML_WHITELIST: List[str] = ['rimtub.pp.ua']

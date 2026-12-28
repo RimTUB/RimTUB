@@ -46,7 +46,4 @@ requirements:
     pytimeparse:
         check: import pytimeparse2; assert pytimeparse2.__version__ == "1.7.1"
         install: pytimeparse==1.1.8
-    requests:
-        check: import requests; assert requests.__version__ == "2.28.1"
-        install: requests==2.28.1
 

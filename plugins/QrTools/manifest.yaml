@@ -19,10 +19,7 @@ sections:
               description: Создать QR-код
 
 requirements:
-    aiohttp:
-        check: import aiohttp; assert aiohttp.__version__ == "3.11.16"
-        install: aiohttp==3.11.16
     Pillow:
-        check: from PIL import Image; assert Image.__version__ == "11.1.0"
-        install: Pillow==11.1.0
+        check: from PIL import Image; assert Image.__version__ == "13.0.0"
+        install: Pillow==13.0.0
 

@@ -1,9 +1,9 @@
-"""RimTUB AI module entry point."""
-
-from utils import Client, Module
-
-from .commands import register_commands
+from utils import *
 
 
 async def main(app: Client, mod: Module):
-    register_commands(mod.cmd, mod, mod.path / ".ai-config.json")
+    cmd = mod.cmd
+
+    @cmd(["ai", "ask"])
+    async def ai(_, msg):
+        await msg.edit("AI-модуль вырезан. Используйте @Mira")
