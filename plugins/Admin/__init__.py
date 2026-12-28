@@ -2,16 +2,14 @@
 
 from datetime import datetime, timedelta
 
-import aiohttp
 from pyrogram.types import ChatPermissions, Message
 from pyrogram.utils import zero_datetime
 from pytimeparse2 import parse as timeparse
 
-from utils import Client, Config, Module
+from utils import Client, Module
 
 
 TAG_LIMIT = 16
-BOT_API_TIMEOUT = 15
 
 
 def _duration(value):
@@ -32,19 +30,6 @@ async def _target(msg):
 
 def _until_date(seconds):
     return datetime.now() + timedelta(seconds=seconds) if seconds else zero_datetime()
-
-
-async def _set_member_tag(chat_id, user_id, tag):
-    url = f"https://api.telegram.org/bot{Config.BOT_TOKEN}/setChatMemberTag"
-    timeout = aiohttp.ClientTimeout(total=BOT_API_TIMEOUT)
-    payload = {"chat_id": chat_id, "user_id": user_id}
-    if tag:
-        payload["tag"] = tag
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(url, json=payload) as response:
-            data = await response.json(content_type=None)
-    if response.status >= 400 or not data.get("ok"):
-        raise RuntimeError(data.get("description", f"HTTP {response.status}"))
 
 
 async def main(app: Client, mod: Module):
@@ -70,7 +55,7 @@ async def main(app: Client, mod: Module):
                 raise PermissionError("Для изменения тега администратора нужны права на добавление администраторов.")
             await app.set_administrator_title(msg.chat.id, user.id, tag)
         else:
-            await _set_member_tag(msg.chat.id, user.id, tag)
+            await app.set_chat_member_tag(msg.chat.id, user.id, tag)
 
         await msg.edit("✅ Member tag обновлён." if tag else "✅ Member tag удалён.")
 
