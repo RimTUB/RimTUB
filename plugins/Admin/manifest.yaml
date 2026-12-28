@@ -57,10 +57,14 @@ sections:
             - names: [unpin]
               arguments: ~
               description: Открепить сообщение или последнее закреплённое
-            - names: [purge, clean]
+            - names: [purge]
               arguments:
                   - {text: "Количество 1-100", req: No}
               description: Очистить последние сообщения
+            - names: [clean]
+              arguments:
+                  - {text: "Ответ на стартовое сообщение", req: Yes}
+              description: Удалить сообщения от отмеченного стартового сообщения до команды
         features: ~
 
 requirements:

@@ -32,6 +32,13 @@ def _until_date(seconds):
     return datetime.now() + timedelta(seconds=seconds) if seconds else zero_datetime()
 
 
+def _require_restrictable_chat(msg):
+    chat_type = getattr(getattr(msg, "chat", None), "type", "")
+    chat_type = getattr(chat_type, "value", chat_type)
+    if str(chat_type).lower().split(".")[-1] != "supergroup":
+        raise ValueError("Мут, бан и разбан доступны только в supergroup-чатах Telegram.")
+
+
 async def main(app: Client, mod: Module):
     @mod.cmd(["tag", "membertag", "title"])
     async def set_tag(_, msg: Message):
@@ -62,6 +69,7 @@ async def main(app: Client, mod: Module):
     @mod.cmd(["mute", "ro"])
     async def mute(_, msg: Message):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
+        _require_restrictable_chat(msg)
         _, member = await _target(msg)
         if member.user.id == app.me.id:
             raise ValueError("Нельзя ограничить самого себя.")
@@ -71,8 +79,12 @@ async def main(app: Client, mod: Module):
             member.user.id,
             ChatPermissions(
                 can_send_messages=False,
-                can_send_media_messages=False,
-                can_send_other_messages=False,
+                can_send_audios=False,
+                can_send_documents=False,
+                can_send_photos=False,
+                can_send_videos=False,
+                can_send_video_notes=False,
+                can_send_voice_notes=False,
                 can_send_polls=False,
                 can_add_web_page_previews=False,
             ),
@@ -82,14 +94,19 @@ async def main(app: Client, mod: Module):
 
     @mod.cmd(["unmute", "unro"])
     async def unmute(_, msg: Message):
+        _require_restrictable_chat(msg)
         _, member = await _target(msg)
         await app.restrict_chat_member(
             msg.chat.id,
             member.user.id,
             ChatPermissions(
                 can_send_messages=True,
-                can_send_media_messages=True,
-                can_send_other_messages=True,
+                can_send_audios=True,
+                can_send_documents=True,
+                can_send_photos=True,
+                can_send_videos=True,
+                can_send_video_notes=True,
+                can_send_voice_notes=True,
                 can_send_polls=True,
                 can_add_web_page_previews=True,
                 can_change_info=True,
@@ -103,6 +120,7 @@ async def main(app: Client, mod: Module):
     @mod.cmd("ban")
     async def ban(_, msg: Message):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
+        _require_restrictable_chat(msg)
         _, member = await _target(msg)
         if member.user.id == app.me.id:
             raise ValueError("Нельзя заблокировать самого себя.")
@@ -112,12 +130,16 @@ async def main(app: Client, mod: Module):
 
     @mod.cmd("unban")
     async def unban(_, msg: Message):
-        user, _ = await _target(msg)
-        await app.unban_chat_member(msg.chat.id, user.id)
+        _require_restrictable_chat(msg)
+        reply = msg.reply_to_message
+        if not reply or not reply.from_user:
+            raise ValueError("Ответь на сообщение пользователя, которого нужно разблокировать.")
+        await app.unban_chat_member(msg.chat.id, reply.from_user.id)
         await msg.edit("✅ Участник разблокирован.")
 
     @mod.cmd("kick")
     async def kick(_, msg: Message):
+        _require_restrictable_chat(msg)
         user, _ = await _target(msg)
         if user.id == app.me.id:
             raise ValueError("Нельзя удалить самого себя.")
@@ -148,7 +170,7 @@ async def main(app: Client, mod: Module):
             await app.unpin_chat_message(msg.chat.id)
         await msg.edit("✅ Сообщение откреплено.")
 
-    @mod.cmd(["purge", "clean"])
+    @mod.cmd("purge")
     async def purge(_, msg: Message):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
         count = int(parts[1]) if len(parts) > 1 else 10
@@ -156,6 +178,20 @@ async def main(app: Client, mod: Module):
             raise ValueError("Количество сообщений: целое число от 1 до 100.")
         messages = [message async for message in app.get_chat_history(msg.chat.id, limit=count + 1)]
         ids = [message.id for message in messages[:count]]
+        if msg.id not in ids:
+            ids.append(msg.id)
+        await app.delete_messages(msg.chat.id, ids)
+
+    @mod.cmd("clean")
+    async def clean(_, msg: Message):
+        start = msg.reply_to_message
+        if not start:
+            raise ValueError("Ответь на стартовое сообщение, начиная с которого нужно удалить сообщения.")
+
+        messages = [message async for message in app.get_chat_history(msg.chat.id, limit=100)]
+        ids = [message.id for message in messages if start.id <= message.id <= msg.id]
+        if start.id not in ids:
+            raise ValueError("Стартовое сообщение не найдено среди последних 100 сообщений.")
         if msg.id not in ids:
             ids.append(msg.id)
         await app.delete_messages(msg.chat.id, ids)
