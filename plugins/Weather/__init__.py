@@ -118,8 +118,8 @@ async def main(app: Client, mod: Module):
             temperature_unit = units.get("temperature_2m", "°C")
             text = (
                 f"🌤 <b>Погода в {_location_name(location)}</b>\n"
-                f"🕒 Местное время: {b(_format_local_time(current.get('time')))}\n\n"
-                f"{condition.capitalize()}\n"
+                f"🕒 по состоянию на: {b(_format_local_time(current.get('time')))} ({i(weather.get('timezone', '—'))})\n\n"
+                f"{bq(condition.capitalize())}\n"
                 f"🌡 Температура: {b(_value(current.get('temperature_2m'), temperature_unit))}\n"
                 f"🤝 Ощущается как: {b(_value(current.get('apparent_temperature'), temperature_unit))}\n"
                 f"💧 Влажность: {b(_value(current.get('relative_humidity_2m'), '%'))}\n"
@@ -127,7 +127,6 @@ async def main(app: Client, mod: Module):
                 f"💨 Ветер: {b(_wind_direction(current.get('wind_direction_10m')))}, "
                 f"{b(_value(current.get('wind_speed_10m'), ' км/ч'))}\n"
                 f"📊 Давление: {b(_value(current.get('surface_pressure'), ' гПа'))}\n"
-                f"🌍 Часовой пояс: {b(weather.get('timezone', '—'))}"
             )
             return await msg.edit(text)
         except (aiohttp.ClientError, asyncio.TimeoutError) as error:

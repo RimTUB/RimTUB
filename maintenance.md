@@ -4,8 +4,8 @@
 - [x] Update dependencies
 - [x] fix PythonRunner
 - [x] Update paster
-- [ ] fix Weather
-- [ ] fix Translate
+- [x] fix Weather
+- [x] fix Translate
 
 ## Разбор лога запуска от 22.12.2026
 
