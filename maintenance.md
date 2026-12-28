@@ -7,6 +7,34 @@
 - [x] fix Weather
 - [x] fix Translate
 
+## TODO: модули
+
+- [x] Admin
+- [x] AI
+- [ ] Aliases
+- [ ] Buttons
+- [ ] Calculator
+- [ ] ChatTools
+- [ ] CodeAutoFormatter
+- [ ] CodeExecutor
+- [ ] Emjwrite
+- [ ] Googler
+- [ ] ModuleHelper
+- [ ] Notes
+- [ ] PremiumEmojisTools
+- [ ] Prettier
+- [x] PythonRunner
+- [ ] QrTools
+- [ ] SystemInfo
+- [ ] Terminal
+- [x] TimeTools
+- [x] Translate
+- [ ] Type
+- [ ] UBLog
+- [ ] UserBot
+- [x] Weather
+- [ ] X0
+
 ## Разбор лога запуска от 22.12.2026
 
 ### Высокий приоритет
