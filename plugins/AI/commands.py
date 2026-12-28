@@ -23,14 +23,14 @@ def register_commands(cmd, mod, config_path):
     async def execute(msg, selected_provider, model, system, prompt):
         config = read_config(config_path)
         explicit_provider = selected_provider is not None
-        selected_provider = provider_name(selected_provider or config.get("active", "pollinations"))
+        selected_provider = provider_name(selected_provider or config.get("active", "ollama"))
         if selected_provider not in PROVIDERS:
             return await msg.edit(f"Неизвестный провайдер: <code>{escape(selected_provider)}</code>")
         prompt = prompt or reply_text(msg)
         if not prompt:
             return await msg.edit(f"Укажи вопрос или ответь на сообщение.\n\n{help_text(mod.path, Config.PREFIX)}")
 
-        order = [selected_provider] if explicit_provider else [selected_provider, "openrouter", "pollinations", "ollama"]
+        order = [selected_provider] if explicit_provider else [selected_provider, "sambanova", "openrouter", "ollama"]
         order = list(dict.fromkeys(name for name in order if name in PROVIDERS))
         messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
         await msg.edit("⏳ Думаю...")
@@ -124,7 +124,7 @@ def register_commands(cmd, mod, config_path):
     async def ai_models(_, msg):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
         config = read_config(config_path)
-        name = provider_name(parts[1]) if len(parts) > 1 else provider_name(config.get("active", "pollinations"))
+        name = provider_name(parts[1]) if len(parts) > 1 else provider_name(config.get("active", "ollama"))
         if name not in PROVIDERS:
             return await msg.edit(f"Неизвестный провайдер: <code>{escape(name)}</code>")
         settings = provider_settings(config, name)

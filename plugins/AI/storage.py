@@ -3,15 +3,19 @@
 import json
 from pathlib import Path
 
+from .providers import PROVIDERS
+
 
 def read_config(path: Path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError, json.JSONDecodeError):
-        return {"active": "pollinations", "providers": {}}
+        return {"active": "ollama", "providers": {}}
     if not isinstance(data, dict):
-        return {"active": "pollinations", "providers": {}}
-    data.setdefault("active", "pollinations")
+        return {"active": "ollama", "providers": {}}
+    data.setdefault("active", "ollama")
+    if data["active"] not in PROVIDERS:
+        data["active"] = "ollama"
     data.setdefault("providers", {})
     return data
 

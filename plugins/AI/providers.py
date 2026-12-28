@@ -2,17 +2,17 @@
 
 
 PROVIDERS = {
-    "pollinations": {
-        "title": "Pollinations", "kind": "openai",
-        "base_url": "https://gen.pollinations.ai/v1", "model": "openai/gpt-oss-20b",
-        "key_optional": True, "free": True,
-        "description": "free-tier / public endpoint; limits can change",
-    },
     "ollama": {
         "title": "Ollama", "kind": "openai",
         "base_url": "http://127.0.0.1:11434/v1", "model": "llama3.2",
         "key_optional": True, "free": True,
-        "description": "local endpoint; requires Ollama on the same host",
+        "description": "local free endpoint; no API key, requires Ollama on the host",
+    },
+    "sambanova": {
+        "title": "SambaNova", "kind": "openai",
+        "base_url": "https://api.sambanova.ai/v1", "model": "gpt-oss-120b",
+        "key_optional": False, "free": True,
+        "description": "free tier without payment method; requires a SambaNova key",
     },
     "openrouter": {
         "title": "OpenRouter", "kind": "openai",
@@ -59,7 +59,7 @@ PROVIDERS = {
 }
 
 ALIASES = {
-    "poll": "pollinations", "pollinations.ai": "pollinations", "or": "openrouter",
+    "samba": "sambanova", "sn": "sambanova", "or": "openrouter",
     "router": "openrouter", "google": "gemini", "claude": "anthropic", "oll": "ollama",
 }
 

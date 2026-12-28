@@ -17,28 +17,31 @@ sections:
         commands:
             - names: [ai, ask]
               arguments:
-                  - {text: запрос, req: Yes}
+                  - {text: запрос, req: true}
+                  - {text: "-p провайдер", req: false}
+                  - {text: "-m модель", req: false}
+                  - {text: "-s system-инструкция", req: false}
               description: спросить через активный провайдер
             - names: [aiproviders, aiprovider]
               arguments: ~
               description: список доступных провайдеров
             - names: [aimodels]
               arguments:
-                  - {text: провайдер, req: No}
+                  - {text: провайдер, req: false}
               description: получить список моделей провайдера
             - names: [aiuse]
               arguments:
-                  - {text: провайдер, req: Yes}
-                  - {text: модель, req: No}
+                  - {text: провайдер, req: true}
+                  - {text: модель, req: false}
               description: выбрать провайдера и модель по умолчанию
             - names: [aiset]
               arguments:
-                  - {text: провайдер, req: Yes}
-                  - {text: токен, req: Yes}
+                  - {text: провайдер, req: true}
+                  - {text: токен, req: true}
               description: сохранить API-токен локально в модуле
             - names: [aidel]
               arguments:
-                  - {text: провайдер, req: Yes}
+                  - {text: провайдер, req: true}
               description: удалить локальный API-токен
             - names: [aiconfig]
               arguments: ~

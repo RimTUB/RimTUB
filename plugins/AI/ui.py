@@ -31,7 +31,7 @@ def help_text(module_path, prefix):
 
 def providers_text(config):
     lines = ["<b>Провайдеры AI</b>"]
-    active = provider_name(config.get("active", "pollinations"))
+    active = provider_name(config.get("active", "ollama"))
     for name, provider in PROVIDERS.items():
         settings = provider_settings(config, name)
         marker = " ✅" if name == active else ""
@@ -43,11 +43,11 @@ def providers_text(config):
 
 
 def config_text(config, path):
-    active = provider_name(config.get("active", "pollinations"))
+    active = provider_name(config.get("active", "ollama"))
     lines = [f"<b>Активный провайдер:</b> <code>{escape(active)}</code>"]
     for name in PROVIDERS:
         settings = provider_settings(config, name)
-        if settings.get("api_key") or name in {"pollinations", "ollama"}:
+        if settings.get("api_key") or name == "ollama":
             marker = " ✅" if name == active else ""
             lines.append(f"<code>{name}</code>{marker}: модель <code>{escape(settings['model'])}</code>")
     lines.append(f"<i>Локальный конфиг: {escape(str(path))}</i>")
