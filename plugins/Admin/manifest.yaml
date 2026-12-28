@@ -19,11 +19,48 @@ sections:
     _: 
         description: 
         commands:
-            - names: [title]
+            - names: [tag, membertag, title]
               arguments:
                   - {text: "Ответ на сообщение", req: Yes}
-                  - {text: "Ник", req: Yes}
-              description: Установить ник (титулку)
+                  - {text: "Тег", req: No}
+              description: Установить или удалить member tag участника
+            - names: [mute, ro]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+                  - {text: "Длительность", req: No}
+              description: Выдать мут участнику
+            - names: [unmute, unro]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+              description: Снять мут с участника
+            - names: [ban]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+                  - {text: "Длительность", req: No}
+              description: Заблокировать участника
+            - names: [unban]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+              description: Разблокировать участника
+            - names: [kick]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+              description: Удалить участника без постоянной блокировки
+            - names: [del, delete]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+              description: Удалить сообщение
+            - names: [pin]
+              arguments:
+                  - {text: "Ответ на сообщение", req: Yes}
+              description: Закрепить сообщение
+            - names: [unpin]
+              arguments: ~
+              description: Открепить сообщение или последнее закреплённое
+            - names: [purge, clean]
+              arguments:
+                  - {text: "Количество 1-100", req: No}
+              description: Очистить последние сообщения
         features: ~
 
 requirements:
