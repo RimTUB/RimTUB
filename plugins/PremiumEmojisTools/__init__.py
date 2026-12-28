@@ -121,12 +121,12 @@ async def main(app: Client, mod: Module):
                     file = await app.download_media(sticker, in_memory=True)
                     file.name = f'{sticker.file_id}.png'
                     am= await msg.reply_photo(file, caption=emoji)
-                    await am.reply_document(file, caption='В виде файла', quote=True, force_document=True)
+                    await am.reply_document(file, caption='В виде файла', force_document=True)
                 elif sticker.mime_type == 'video/webm':
                     file = await app.download_media(sticker, in_memory=True)
                     file.name = f'{sticker.file_id}.gif'
                     am = await msg.reply_animation(file, caption=emoji)
-                    await am.reply_document(file, caption='В виде файла', quote=True, force_document=True)
+                    await am.reply_document(file, caption='В виде файла', force_document=True)
                 elif sticker.mime_type == 'application/x-tgsticker':
                     api_data = await mod.db.get('api_data', {})
                     if not api_data:
@@ -152,8 +152,8 @@ async def main(app: Client, mod: Module):
                             pass
                     
                     await convert(file_path, out_path, loading=loading)
-                    am = await lm.reply_animation(out_path, caption=emoji, quote=True)
-                    await am.reply_document(out_path, caption='В виде файла', quote=True, force_document=True)
+                    am = await lm.reply_animation(out_path, caption=emoji)
+                    await am.reply_document(out_path, caption='В виде файла', force_document=True)
                     try_(os.remove(out_path))
                 else:
                     await msg.reply(f"Упс! Формат емодзи {emoji} ({sticker.mime_type}) не поддерживается!")

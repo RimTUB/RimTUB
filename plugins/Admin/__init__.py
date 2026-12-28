@@ -36,7 +36,8 @@ def _require_restrictable_chat(msg):
     chat_type = getattr(getattr(msg, "chat", None), "type", "")
     chat_type = getattr(chat_type, "value", chat_type)
     if str(chat_type).lower().split(".")[-1] != "supergroup":
-        raise ValueError("Мут, бан и разбан доступны только в supergroup-чатах Telegram.")
+        return "Мут, бан и разбан доступны только в supergroup-чатах Telegram."
+    return None
 
 
 async def main(app: Client, mod: Module):
@@ -69,7 +70,9 @@ async def main(app: Client, mod: Module):
     @mod.cmd(["mute", "ro"])
     async def mute(_, msg: Message):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
-        _require_restrictable_chat(msg)
+        error = _require_restrictable_chat(msg)
+        if error:
+            return await msg.edit(f"⚠️ {error}")
         _, member = await _target(msg)
         if member.user.id == app.me.id:
             raise ValueError("Нельзя ограничить самого себя.")
@@ -94,7 +97,9 @@ async def main(app: Client, mod: Module):
 
     @mod.cmd(["unmute", "unro"])
     async def unmute(_, msg: Message):
-        _require_restrictable_chat(msg)
+        error = _require_restrictable_chat(msg)
+        if error:
+            return await msg.edit(f"⚠️ {error}")
         _, member = await _target(msg)
         await app.restrict_chat_member(
             msg.chat.id,
@@ -120,7 +125,9 @@ async def main(app: Client, mod: Module):
     @mod.cmd("ban")
     async def ban(_, msg: Message):
         parts = (msg.text or msg.caption or "").split(maxsplit=1)
-        _require_restrictable_chat(msg)
+        error = _require_restrictable_chat(msg)
+        if error:
+            return await msg.edit(f"⚠️ {error}")
         _, member = await _target(msg)
         if member.user.id == app.me.id:
             raise ValueError("Нельзя заблокировать самого себя.")
@@ -130,16 +137,20 @@ async def main(app: Client, mod: Module):
 
     @mod.cmd("unban")
     async def unban(_, msg: Message):
-        _require_restrictable_chat(msg)
+        error = _require_restrictable_chat(msg)
+        if error:
+            return await msg.edit(f"⚠️ {error}")
         reply = msg.reply_to_message
         if not reply or not reply.from_user:
-            raise ValueError("Ответь на сообщение пользователя, которого нужно разблокировать.")
+            return await msg.edit("⚠️ Ответь на сообщение пользователя, которого нужно разблокировать.")
         await app.unban_chat_member(msg.chat.id, reply.from_user.id)
         await msg.edit("✅ Участник разблокирован.")
 
     @mod.cmd("kick")
     async def kick(_, msg: Message):
-        _require_restrictable_chat(msg)
+        error = _require_restrictable_chat(msg)
+        if error:
+            return await msg.edit(f"⚠️ {error}")
         user, _ = await _target(msg)
         if user.id == app.me.id:
             raise ValueError("Нельзя удалить самого себя.")
@@ -186,12 +197,12 @@ async def main(app: Client, mod: Module):
     async def clean(_, msg: Message):
         start = msg.reply_to_message
         if not start:
-            raise ValueError("Ответь на стартовое сообщение, начиная с которого нужно удалить сообщения.")
+            return await msg.edit("⚠️ Ответь на стартовое сообщение, начиная с которого нужно удалить сообщения.")
 
         messages = [message async for message in app.get_chat_history(msg.chat.id, limit=100)]
         ids = [message.id for message in messages if start.id <= message.id <= msg.id]
         if start.id not in ids:
-            raise ValueError("Стартовое сообщение не найдено среди последних 100 сообщений.")
+            return await msg.edit("⚠️ Стартовое сообщение не найдено среди последних 100 сообщений.")
         if msg.id not in ids:
             ids.append(msg.id)
         await app.delete_messages(msg.chat.id, ids)

@@ -11,15 +11,15 @@
 
 - [x] Admin
 - [x] AI
-- [ ] Aliases
-- [ ] Buttons
-- [ ] Calculator
-- [ ] ChatTools
-- [ ] CodeAutoFormatter
-- [ ] CodeExecutor
-- [ ] Emjwrite
-- [ ] Googler
-- [ ] ModuleHelper
+- [x] Aliases
+- [x] Buttons
+- [x] Calculator
+- [x] ChatTools
+- [x] CodeAutoFormatter
+- [x] CodeExecutor
+- [x] Emjwrite
+- [x] Googler
+- [x] ModuleHelper
 - [ ] Notes
 - [ ] PremiumEmojisTools
 - [ ] Prettier

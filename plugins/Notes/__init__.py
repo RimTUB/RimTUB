@@ -17,7 +17,7 @@ async def main(app, mod: Module):
         except:
             return await msg.edit(b("Напиши название заметки!"))
         saved_msg = await r.copy('me')
-        warning_msg = await saved_msg.reply(b("Не удаляй это сообщение! Оно нужно для работы заметок!"), quote=True)
+        warning_msg = await saved_msg.reply(b("Не удаляй это сообщение! Оно нужно для работы заметок!"))
         await mod.db.set(name, saved_msg.id)
         await mod.db.set(f"{name}_warning", warning_msg.id)
         await msg.edit(b("Заметка ") + code(name) + b(" сохранена!"))
