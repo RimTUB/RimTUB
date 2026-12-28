@@ -206,7 +206,7 @@ async def main(app: Client, mod: Module):
                     session, text, target, source, config_path, provider
                 )
             return await msg.edit(
-                f"{b(detected_source.upper())}:\n{bq(text)}\n"
+                f"{b(detected_source.upper())}:\n{bq(text, True)}\n"
                 f"{b(target.upper())}:\n{bq(translated)}\n"
                 f"<i>провайдер: {used_provider}</i>"
             )
