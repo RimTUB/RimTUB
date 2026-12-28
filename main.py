@@ -193,7 +193,7 @@ async def start():
             
 
     ev = asyncio.get_event_loop()
-    ev.create_task(storage_cleaner())
+    storage_task = ev.create_task(storage_cleaner())
 
     for client in clients:
         await client._start_on_readys()
@@ -224,12 +224,22 @@ async def start():
     logger.info("\n\n- RimTUB Запущен и готов к работе! -\n")
 
 
-    await idle()
+    try:
+        await idle()
+    finally:
+        logger.info("Выключаюсь... Это может занять некоторое время")
 
-    logger.info("Выключаюсь... Это может занять некоторое время")
+        storage_task.cancel()
+        await asyncio.gather(storage_task, return_exceptions=True)
 
-    for cl in clients:
-        await cl.stop()
+        for cl in reversed(clients):
+            await cl.stop()
+        clients.clear()
+
+        try:
+            await bot.stop()
+        except ConnectionError:
+            logger.debug("Bot session was already stopped")
 
 
 if __name__ == '__main__':

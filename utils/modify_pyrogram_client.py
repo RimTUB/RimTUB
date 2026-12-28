@@ -48,6 +48,7 @@ from kurimod.config import config
 
 from utils.helplist import *
 from utils.scripts import get_root, install_requirements, read_yaml
+from utils.config import Config
 config.disable_startup_logs = True  # settings in this shit (kurimod) don't work
 from kurimod import Client
 
@@ -122,17 +123,84 @@ class ModifyPyrogramClient(Client):
         self._module_groups = {}
         self._on_ready_funcs = []
         self._all_mods = []
+        self._stopping = False
         
         
     def __del__(self):
         for m in self._module_tasks.values():
             for task in m:
-                task.cancel()
+                if not task.done():
+                    task.cancel()
+
+    async def invoke(self, query, *args, **kwargs):
+        attempts = max(1, Config.NETWORK_RETRY_ATTEMPTS)
+        for attempt in range(attempts):
+            if self._stopping:
+                raise asyncio.CancelledError
+            try:
+                return await super().invoke(query, *args, **kwargs)
+            except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+                if self._stopping:
+                    raise asyncio.CancelledError from error
+                if attempt + 1 >= attempts:
+                    self.logger.warning(
+                        "Network request failed after %s attempts: %s",
+                        attempts,
+                        error,
+                    )
+                    raise
+                delay = Config.NETWORK_RETRY_BACKOFF * (2 ** attempt)
+                self.logger.warning(
+                    "Network request timed out; retry %s/%s in %.1f s",
+                    attempt + 1,
+                    attempts - 1,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+
+    async def recover_gaps(self):
+        try:
+            return await super().recover_gaps()
+        except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+            if self._stopping:
+                raise asyncio.CancelledError from error
+            self.logger.warning("Update recovery skipped after network failure: %s", error)
+            return 0, 0
+
+    async def handle_updates(self, updates):
+        if self._stopping:
+            return
+        try:
+            await super().handle_updates(updates)
+        except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+            if not self._stopping:
+                self.logger.warning("Update synchronization skipped: %s", error)
     
     async def stop(self):
-        self.__del__()
-        await super().stop()
-        
+        if self._stopping:
+            return
+        self._stopping = True
+
+        for groups in self._module_groups.values():
+            for group in groups:
+                self.dispatcher.groups.pop(group, None)
+
+        tasks = [
+            task
+            for module_tasks in self._module_tasks.values()
+            for task in module_tasks
+            if not task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        try:
+            await super().stop()
+        except ConnectionError:
+            self.logger.debug("Client session was already stopped")
+
         for mod in self._all_mods:
             await mod.db.teardown()
     
