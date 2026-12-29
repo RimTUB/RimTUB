@@ -6,9 +6,7 @@ from pytimeparse2 import parse
 
 from utils import *
 
-import requests
 from zoneinfo import ZoneInfo
-from geopy.geocoders import Nominatim
 
 
 async def worker(app, mod):
@@ -105,6 +103,9 @@ async def main(app: Client, mod: Module):
 
     @cmd(['gettime'])
     async def _gettime(app, msg):
+        import requests
+        from geopy.geocoders import Nominatim
+
         if len(msg.command) == 1:
             return await msg.edit(f"{emoji(5240241223632954241, '🚫')} Неверный ввод данных!")
 

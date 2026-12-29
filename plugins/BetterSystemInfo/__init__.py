@@ -11,9 +11,17 @@ import time
 from datetime import datetime
 from io import BytesIO
 
-import psutil
-from PIL import Image, ImageDraw, ImageFont
 from pyrogram.types import Message
+
+
+def _psutil():
+    import psutil
+    return psutil
+
+
+def _pil():
+    from PIL import Image, ImageDraw, ImageFont
+    return Image, ImageDraw, ImageFont
 
 
 E_CHART = emoji(5174983383163339593, "📈")
@@ -49,6 +57,7 @@ def _short(value, limit=120):
 
 
 def _font(size, bold=False):
+    ImageFont = _pil()[2]
     paths = (
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
@@ -132,14 +141,14 @@ def _cpu_flags():
 
 def _load_average():
     try:
-        return " / ".join(f"{value:.2f}" for value in psutil.getloadavg())
+        return " / ".join(f"{value:.2f}" for value in _psutil().getloadavg())
     except (AttributeError, OSError):
         return "not available"
 
 
 def _temperatures():
     try:
-        sensors = psutil.sensors_temperatures()
+        sensors = _psutil().sensors_temperatures()
     except (AttributeError, OSError):
         return "not available"
     values = []
@@ -152,7 +161,7 @@ def _temperatures():
 
 def _network_interfaces():
     rows = []
-    for name, addresses in psutil.net_if_addrs().items():
+    for name, addresses in _psutil().net_if_addrs().items():
         ips = [address.address for address in addresses if address.family in (socket.AF_INET, socket.AF_INET6)]
         if ips:
             rows.append(f"{name}: {', '.join(ips)}")
@@ -161,9 +170,9 @@ def _network_interfaces():
 
 def _disks():
     result = []
-    for partition in psutil.disk_partitions(all=False):
+    for partition in _psutil().disk_partitions(all=False):
         try:
-            usage = psutil.disk_usage(partition.mountpoint)
+            usage = _psutil().disk_usage(partition.mountpoint)
         except (OSError, PermissionError):
             continue
         result.append(f"{partition.device or partition.mountpoint}: {_size(usage.used)} / {_size(usage.total)} ({usage.percent:.1f}%)")
@@ -171,7 +180,7 @@ def _disks():
 
 
 def _process_info():
-    process = psutil.Process(os.getpid())
+    process = _psutil().Process(os.getpid())
     with process.oneshot():
         return (
             f"PID {process.pid} · RSS {_size(process.memory_info().rss)} · "
@@ -180,6 +189,7 @@ def _process_info():
 
 
 def _dashboard(metrics):
+    Image, ImageDraw, _ = _pil()
     width, height = 1800, 760
     bg, card, border = (11, 18, 32), (22, 32, 52), (51, 65, 85)
     white, muted = (241, 245, 249), (148, 163, 184)
@@ -231,6 +241,7 @@ async def main(app: Client, mod: Module):
 
     @mod.cmd("bsinfo")
     async def better_system_info(_, msg: Message):
+        psutil = _psutil()
         started = time.perf_counter()
         cpu = psutil.cpu_percent()
         cpu_times = psutil.cpu_times_percent()

@@ -2,7 +2,6 @@ import hashlib
 from pathlib import Path
 from traceback import format_exc
 from urllib.parse import urlparse
-import requests
 import shutil
 import re
 import os
@@ -13,6 +12,8 @@ from utils import M as Message
 
 
 async def dml(app, mod: Module, msg, notify, url, no_alert=False):
+    import requests
+
     
     plugins = get_root(True) / 'plugins'
 
@@ -78,6 +79,8 @@ async def dml(app, mod: Module, msg, notify, url, no_alert=False):
         mod.logger.error('dml error', exc_info=True)
 
 async def dmf(app: Client, mod: Module, msg, notify, file_path, name, no_alert=False, no_alert_version=False):
+    import requests
+
     if not no_alert:
         with open(file_path, 'rb') as f:
             data = f.read()

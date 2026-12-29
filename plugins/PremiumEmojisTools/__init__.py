@@ -6,10 +6,6 @@ from pyrogram.raw.base import EmojiList
 from pyrogram.errors.exceptions.bad_request_400 import MessageNotModified
 from utils import *
 from .schema import emojis
-from bs4 import BeautifulSoup
-
-from .tgs_gif_converter import convert
-
 import re
 
 
@@ -48,6 +44,8 @@ async def main(app: Client, mod: Module):
 
     @cmd(['emj', 'emjs'])
     async def _emj(_, msg: M):
+        from bs4 import BeautifulSoup
+
         html = getattr(msg.text, 'html', None) or getattr(msg.caption, 'html', None) or ''
         if r := msg.reply_to_message:
             html += getattr(getattr(msg.quote, 'text', None), 'html', None) or getattr(r.caption, 'html', None) or getattr(r.text, 'html', None) or ''
@@ -105,6 +103,8 @@ async def main(app: Client, mod: Module):
     
     @cmd('gef')
     async def _gef(_, msg: M):
+        from bs4 import BeautifulSoup
+
         gef_logger = mod.logger.getChild('gef')
         try:
             gef_logger.debug('started')
@@ -144,6 +144,8 @@ async def main(app: Client, mod: Module):
                     am = await msg.reply_animation(file, caption=emoji)
                     await am.reply_document(file, caption='В виде файла', force_document=True)
                 elif sticker.mime_type == 'application/x-tgsticker':
+                    from .tgs_gif_converter import convert
+
                     gef_logger.debug('TGS detected; loading api data')
                     api_data = await mod.db.get('api_data', {})
                     gef_logger.debug('api data present=%s', bool(api_data))

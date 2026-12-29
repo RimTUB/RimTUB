@@ -4,10 +4,6 @@ from pyrogram.types import Message
 
 from utils import *
 
-import psutil
-
-
-
 async def main(app: Client, mod: Module):
 
  
@@ -49,6 +45,8 @@ async def main(app: Client, mod: Module):
     
     @mod.callback('sys_stats')
     async def call_sys_stats(call: C):
+        import psutil
+
         txt = b(
             f"💻 Системная информация:\n\n"
             f"🔧 CPU: {psutil.cpu_percent()}% | Ядер: {psutil.cpu_count()} (физ. {psutil.cpu_count(logical=False)})\n"

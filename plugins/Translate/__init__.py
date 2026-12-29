@@ -1,8 +1,6 @@
 import asyncio
 from html import escape
 
-import aiohttp
-
 from utils import *
 from .languages import (
     DEEPL_FALLBACK_LANGUAGES,
@@ -99,6 +97,8 @@ PROVIDERS = {"deepl": _deepl, "google": _google, "mymemory": _mymemory}
 
 
 async def _translate(session, text, target, source, config, provider=None):
+    import aiohttp
+
     names = [provider] if provider else ["deepl", "google", "mymemory"]
     errors = []
     for name in names:
@@ -188,6 +188,8 @@ async def main(app: Client, mod: Module):
         }
 
     async def run_translation(msg, source, target, text, provider=None):
+        import aiohttp
+
         if not text:
             return await msg.edit(f"{emoji(5465665476971471368, '❌')} Укажи текст или ответь на сообщение")
         if not target:
@@ -251,6 +253,8 @@ async def main(app: Client, mod: Module):
 
     @cmd("trlangs")
     async def _trlangs(_, msg):
+        import aiohttp
+
         requested = (msg.text or "").split(maxsplit=1)
         provider = requested[1].lower() if len(requested) > 1 else None
         if provider not in {None, "deepl", "google", "mymemory"}:

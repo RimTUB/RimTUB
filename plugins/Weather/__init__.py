@@ -1,7 +1,6 @@
 import asyncio
 from datetime import datetime
 
-import aiohttp
 from pyrogram.types import Message as M
 
 from utils import *
@@ -93,6 +92,8 @@ async def main(app: Client, mod: Module):
 
     @cmd("wt")
     async def _wt(_, msg: M):
+        import aiohttp
+
         query = " ".join(msg.command[1:]).strip()
         if not query:
             return await msg.edit(
