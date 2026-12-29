@@ -58,6 +58,28 @@ def _cpu_model():
     return platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "Unknown")
 
 
+def _os_name():
+    if os.path.exists("/etc/os-release"):
+        try:
+            values = {}
+            with open("/etc/os-release", encoding="utf-8") as source:
+                for line in source:
+                    key, separator, value = line.partition("=")
+                    if separator:
+                        values[key] = value.strip().strip('"')
+            if values.get("PRETTY_NAME"):
+                return values["PRETTY_NAME"]
+        except (OSError, UnicodeError):
+            pass
+
+    if platform.system() == "Windows":
+        version = platform.win32_ver()[0]
+        return f"Windows {version}" if version else "Windows"
+    if platform.system() == "Darwin":
+        return f"macOS {platform.mac_ver()[0]}".strip()
+    return platform.platform()
+
+
 def _gpu_info():
     nvidia_smi = shutil.which("nvidia-smi")
     if nvidia_smi:
@@ -300,8 +322,57 @@ async def main(app: Client, mod: Module):
             f"  ├ Исполняемый файл: {sys.executable}",
             f"  └ Рабочая папка: {os.getcwd()}",
         ))
-        expanded = bq(expanded_plain, expandable=True, escape_html=False)
-        report = f"{base}\n\n{expanded}"
+        base = "\n".join((
+            "📊 <b>Better System Info</b>",
+            "",
+            "<b>⚡ Производительность</b>",
+            f"  ├ CPU: <b>{cpu:.1f}%</b>",
+            f"  └ Ядра: {cpu_count} логических / {physical_cpu_count} физических",
+            "",
+            "<b>💾 Память и диск</b>",
+            f"  ├ RAM: <b>{_size(memory.used)}</b> из {_size(memory.total)} ({memory.percent:.1f}%)",
+            f"  └ Диск: <b>{_size(disk.used)}</b> из {_size(disk.total)} ({disk.percent:.1f}%)",
+            "",
+            f"<b>⏱ Аптайм:</b> {uptime}",
+        ))
+        expanded_plain = "\n".join((
+            "<b>🧩 Аппаратное обеспечение</b>",
+            f"  ├ Модель CPU: {_short(_cpu_model())}",
+            f"  ├ GPU: {_short(_gpu_info())}",
+            f"  ├ Частота CPU: {frequency.current:.0f} MHz" if frequency else "  ├ Частота CPU: n/a",
+            f"  ├ Средняя нагрузка: {_load_average()}",
+            f"  ├ Температуры: {_short(_temperatures())}",
+            f"  ├ Время CPU: user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
+            f"  └ Флаги CPU: {_cpu_flags()}",
+            "",
+            "<b>💾 Память и накопители</b>",
+            f"  ├ RAM доступно: {_size(memory.available)}",
+            f"  ├ RAM cache: {_size(getattr(memory, 'cached', 0))}",
+            f"  ├ Swap: {_size(swap.used)} из {_size(swap.total)} ({swap.percent:.1f}%)",
+            f"  ├ Disk I/O: чтение {_size(disk_io.read_bytes)} · запись {_size(disk_io.write_bytes)}",
+            "  └ Разделы:",
+            *[f"     • {disk_info}" for disk_info in _disks()],
+            "",
+            "<b>🌐 Сеть и окружение</b>",
+            f"  ├ ОС: {_os_name()}",
+            f"  ├ Python: {platform.python_version()} · {platform.python_implementation()}",
+            f"  ├ Хост: {socket.gethostname()}",
+            f"  ├ Ядро: {_short(platform.platform())}",
+            f"  ├ Загрузка системы: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
+            f"  ├ Трафик: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}",
+            f"  ├ Пакеты: отправлено {network_io.packets_sent:,} · получено {network_io.packets_recv:,}",
+            "  ├ Интерфейсы:",
+            *[f"     • {interface}" for interface in _network_interfaces()],
+            f"  └ Ping: {f'{ping:.1f} ms' if ping is not None else 'ошибка'}",
+            "",
+            "<b>🛠 RimTUB</b>",
+            f"  ├ Процессы: {len(psutil.pids())}",
+            f"  ├ Процесс: {_process_info()}",
+            f"  ├ Исполняемый файл: {sys.executable}",
+            f"  └ Рабочая папка: {os.getcwd()}",
+        ))
+        expanded = expanded_plain
+        report = expanded
         chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
         buttons = Buttons([[
             Button("Показать всё", callback_data="bsinfo_full", extra_data={"report": report}),
