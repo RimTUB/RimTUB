@@ -93,11 +93,11 @@ async def main(app: Client, mod: Module):
     @cmd('set_gef_api_data')
     async def _set_gef_api_data(_, msg: M):
         try:
-            client_id, api_key = get_args(msg).split()
+            client_id, api_key = get_args(msg.text).split()
             int(client_id)
         except:
             await msg.edit("Неверный ввод")
-            mod.logger.debug(msg.text, get_args(msg).split())
+            # mod.logger.debug(msg.text, get_args(msg).split())
             raise
     
         await mod.db.set('api_data', {'client_id': client_id, 'api_key': api_key})
