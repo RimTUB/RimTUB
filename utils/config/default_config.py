@@ -5,8 +5,8 @@ from pyrogram.enums import ClientPlatform
 
 class DefaultConfig:
 
-    VERSION = 'dev-2.4'
-    VERSION_TUPLE = (2, 4, 0, 'dev', 0)
+    VERSION = '2.4'
+    VERSION_TUPLE = (2, 4, 0, 'release', 0)
 
 
     PHONES: List[str]
