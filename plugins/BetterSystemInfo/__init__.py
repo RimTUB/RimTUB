@@ -6,14 +6,14 @@ import socket
 import subprocess
 import sys
 import time
-from io import BytesIO
 from datetime import datetime
+from io import BytesIO
 
 import psutil
 from PIL import Image, ImageDraw, ImageFont
 from pyrogram.types import Message
 
-from utils import *
+from utils import Client, Module, bq, paste
 
 
 def _size(value):
@@ -29,11 +29,15 @@ def _percent(value):
     return f"{value:.1f}%"
 
 
-def _cpu_frequency():
-    frequency = psutil.cpu_freq()
-    if not frequency:
-        return "недоступна"
-    return f"{frequency.current:.0f} MHz (min {frequency.min:.0f}, max {frequency.max:.0f})"
+def _font(size, bold=False):
+    paths = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
+    )
+    for path in paths:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
 
 
 def _cpu_model():
@@ -44,7 +48,7 @@ def _cpu_model():
                     return line.split(":", 1)[1].strip()
     except (OSError, UnicodeError):
         pass
-    return platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "недоступна")
+    return platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "Unknown")
 
 
 def _gpu_info():
@@ -70,12 +74,7 @@ def _gpu_info():
                 return " | ".join(row.split(": ", 1)[-1] for row in rows[:4])
         except (OSError, subprocess.SubprocessError):
             pass
-    return "недоступна"
-
-
-def _cpu_stats():
-    stats = psutil.cpu_stats()
-    return f"ctx {stats.ctx_switches:,} | irq {stats.interrupts:,} | softirq {stats.soft_interrupts:,}"
+    return "Unknown / not exposed"
 
 
 def _cpu_flags():
@@ -84,113 +83,106 @@ def _cpu_flags():
             for line in source:
                 if line.lower().startswith(("flags", "features")) and ":" in line:
                     flags = line.split(":", 1)[1].split()
-                    return ", ".join(flags[:18]) + ("…" if len(flags) > 18 else "")
+                    return ", ".join(flags[:20]) + ("…" if len(flags) > 20 else "")
     except (OSError, UnicodeError):
         pass
-    return "недоступны"
-
-
-def _network_info():
-    rows = []
-    for name, addresses in psutil.net_if_addrs().items():
-        values = [address.address for address in addresses if address.family in (socket.AF_INET, socket.AF_INET6)]
-        if values:
-            rows.append(f"{name}: {', '.join(values)}")
-    return "\n".join(rows[:8]) or "недоступны"
+    return "not available"
 
 
 def _load_average():
     try:
-        loads = psutil.getloadavg()
+        return " / ".join(f"{value:.2f}" for value in psutil.getloadavg())
     except (AttributeError, OSError):
-        return "недоступна"
-    return " / ".join(f"{load:.2f}" for load in loads)
-
-
-def _battery():
-    try:
-        battery = psutil.sensors_battery()
-    except (AttributeError, OSError):
-        return "недоступна"
-    if not battery:
-        return "недоступна"
-    state = "заряжается" if battery.power_plugged else "от батареи"
-    return f"{battery.percent:.0f}% ({state})"
+        return "not available"
 
 
 def _temperatures():
     try:
         sensors = psutil.sensors_temperatures()
     except (AttributeError, OSError):
-        return "недоступны"
+        return "not available"
     values = []
     for name, entries in sensors.items():
         for entry in entries[:2]:
             if entry.current is not None:
                 values.append(f"{name}: {entry.current:.1f}°C")
-    return ", ".join(values[:4]) or "недоступны"
+    return ", ".join(values[:5]) or "not available"
 
 
-def _disk_partitions():
+def _network_interfaces():
+    rows = []
+    for name, addresses in psutil.net_if_addrs().items():
+        ips = [address.address for address in addresses if address.family in (socket.AF_INET, socket.AF_INET6)]
+        if ips:
+            rows.append(f"{name}: {', '.join(ips)}")
+    return rows[:8] or ["not available"]
+
+
+def _disks():
     result = []
     for partition in psutil.disk_partitions(all=False):
         try:
             usage = psutil.disk_usage(partition.mountpoint)
         except (OSError, PermissionError):
             continue
-        result.append(
-            f"{partition.device or partition.mountpoint}: {_size(usage.used)}/{_size(usage.total)} "
-            f"({_percent(usage.percent)}) [{partition.fstype or 'unknown'}]"
-        )
-    return result or ["недоступны"]
+        result.append(f"{partition.device or partition.mountpoint}: {_size(usage.used)} / {_size(usage.total)} ({usage.percent:.1f}%)")
+    return result or ["not available"]
 
 
 def _process_info():
     process = psutil.Process(os.getpid())
     with process.oneshot():
         return (
-            f"PID: {process.pid}\n"
-            f"RSS: {_size(process.memory_info().rss)}\n"
-            f"CPU: {_percent(process.cpu_percent(None))}\n"
-            f"Потоки: {process.num_threads()}"
+            f"PID {process.pid} · RSS {_size(process.memory_info().rss)} · "
+            f"CPU {process.cpu_percent(None):.1f}% · threads {process.num_threads()}"
         )
 
 
-def _system_chart(values):
-    width, height = 1200, 720
-    background = (15, 23, 42)
-    panel = (30, 41, 59)
-    text = (226, 232, 240)
-    muted = (148, 163, 184)
-    colors = ((56, 189, 248), (129, 140, 248), (244, 114, 182), (52, 211, 153))
-
-    image = Image.new("RGB", (width, height), background)
+def _dashboard(metrics, sections):
+    width, height = 1800, 1500
+    bg, card, border = (11, 18, 32), (22, 32, 52), (51, 65, 85)
+    white, muted = (241, 245, 249), (148, 163, 184)
+    accents = ((56, 189, 248), (129, 140, 248), (244, 114, 182), (52, 211, 153))
+    image = Image.new("RGB", (width, height), bg)
     draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default(size=30)
-    small_font = ImageFont.load_default(size=22)
-    title_font = ImageFont.load_default(size=42)
+    title = _font(48, True)
+    heading = _font(28, True)
+    body = _font(23)
+    small = _font(19)
 
-    draw.text((55, 42), "RimTUB · System dashboard", fill=text, font=title_font)
-    draw.text((58, 95), datetime.now().strftime("%d.%m.%Y %H:%M:%S"), fill=muted, font=small_font)
+    draw.text((70, 42), "RimTUB  ·  BETTER SYSTEM INFO", fill=white, font=title)
+    draw.text((74, 105), datetime.now().strftime("%d.%m.%Y %H:%M:%S"), fill=muted, font=small)
 
-    card_width, card_height = 510, 220
-    positions = ((55, 155), (635, 155), (55, 420), (635, 420))
-    for (name, value), (x, y), color in zip(values, positions, colors):
-        draw.rounded_rectangle((x, y, x + card_width, y + card_height), radius=24, fill=panel)
-        draw.text((x + 28, y + 24), name, fill=text, font=font)
-        draw.text((x + 28, y + 78), f"{value:.1f}%", fill=color, font=title_font)
-        bar_x, bar_y = x + 28, y + 155
-        bar_width = card_width - 56
-        draw.rounded_rectangle((bar_x, bar_y, bar_x + bar_width, bar_y + 18), radius=9, fill=(51, 65, 85))
-        draw.rounded_rectangle(
-            (bar_x, bar_y, bar_x + int(bar_width * min(max(value, 0), 100) / 100), bar_y + 18),
-            radius=9,
-            fill=color,
-        )
-        draw.text((bar_x, bar_y + 32), "current utilization", fill=muted, font=small_font)
+    card_width, card_height = 395, 190
+    for index, (name, value) in enumerate(metrics):
+        x = 70 + (index % 4) * 425
+        y = 155
+        color = accents[index]
+        draw.rounded_rectangle((x, y, x + card_width, y + card_height), radius=22, fill=card, outline=border, width=2)
+        draw.text((x + 25, y + 22), name, fill=white, font=heading)
+        draw.text((x + 25, y + 72), f"{value:.1f}%", fill=color, font=title)
+        bar_x, bar_y, bar_width = x + 25, y + 145, card_width - 50
+        draw.rounded_rectangle((bar_x, bar_y, bar_x + bar_width, bar_y + 15), radius=8, fill=border)
+        draw.rounded_rectangle((bar_x, bar_y, bar_x + int(bar_width * min(max(value, 0), 100) / 100), bar_y + 15), radius=8, fill=color)
+
+    for index, (heading_text, lines) in enumerate(sections):
+        column = index % 2
+        row = index // 2
+        x, y = 70 + column * 850, 390 + row * 340
+        draw.rounded_rectangle((x, y, x + 810, y + 300), radius=22, fill=card, outline=border, width=2)
+        draw.text((x + 25, y + 20), heading_text, fill=white, font=heading)
+        current_y = y + 70
+        for line in lines[:9]:
+            for chunk in (line[i:i + 88] for i in range(0, len(line), 88)):
+                draw.text((x + 25, current_y), chunk, fill=muted, font=body)
+                current_y += 30
+                if current_y > y + 270:
+                    break
+            if current_y > y + 270:
+                break
 
     output = BytesIO()
-    output.name = "rimtub-system-dashboard.png"
+    output.name = "rimtub-better-system-info.png"
     image.save(output, format="PNG", optimize=True)
     output.seek(0)
     return output
@@ -200,15 +192,16 @@ async def main(app: Client, mod: Module):
     @mod.cmd("bsinfo")
     async def better_system_info(_, msg: Message):
         started = time.perf_counter()
+        cpu = psutil.cpu_percent()
+        cpu_times = psutil.cpu_times_percent()
         memory = psutil.virtual_memory()
         swap = psutil.swap_memory()
         disk = psutil.disk_usage(os.path.abspath(os.sep))
-        cpu_usage = psutil.cpu_percent()
-        cpu_times = psutil.cpu_times_percent()
         disk_io = psutil.disk_io_counters()
         network_io = psutil.net_io_counters()
         cpu_count = psutil.cpu_count(logical=True) or 0
         physical_cpu_count = psutil.cpu_count(logical=False) or 0
+        frequency = psutil.cpu_freq()
 
         try:
             await app.get_me()
@@ -217,57 +210,55 @@ async def main(app: Client, mod: Module):
             ping = None
 
         base = (
-            "📊 <b>Базовая системная информация</b>\n\n"
-            f"🔧 CPU: {psutil.cpu_percent()}% | ядер: {cpu_count} (физ. {physical_cpu_count})\n"
-            f"📊 Память: {_size(memory.used)}/{_size(memory.total)} ({_percent(memory.percent)})\n"
-            f"💾 Диск: {_size(disk.used)}/{_size(disk.total)} ({_percent(disk.percent)})\n"
+            "📊 <b>Better System Info</b>\n\n"
+            f"🔧 CPU: {cpu:.1f}% | cores {cpu_count} (physical {physical_cpu_count})\n"
+            f"📊 RAM: {_size(memory.used)}/{_size(memory.total)} ({memory.percent:.1f}%)\n"
+            f"💾 Disk: {_size(disk.used)}/{_size(disk.total)} ({disk.percent:.1f}%)\n"
             f"🐍 Python: {platform.python_version()} | {platform.python_implementation()}\n"
-            f"🖥 ОС: {platform.system()} {platform.release()} | {platform.machine()}\n"
-            f"🕒 Аптайм: {int(time.time() - psutil.boot_time())} сек."
+            f"🖥 OS: {platform.system()} {platform.release()} | {platform.machine()}\n"
+            f"🕒 Uptime: {_size(time.time() - psutil.boot_time())}"
         )
-
-        expanded = (
-            f"CPU model: {_cpu_model()}\n"
-            f"GPU: {_gpu_info()}\n"
-            f"CPU stats: {_cpu_stats()}\n"
-            f"CPU flags: {_cpu_flags()}\n"
-            f"CPU time: user {cpu_times.user:.1f}% | system {cpu_times.system:.1f}% | idle {cpu_times.idle:.1f}%\n"
-            f"RAM available: {_size(memory.available)} | cached: {_size(getattr(memory, 'cached', 0))}\n"
-            f"Network: ↑ {_size(network_io.bytes_sent)} | ↓ {_size(network_io.bytes_recv)} | packets: {network_io.packets_sent:,}/{network_io.packets_recv:,}\n"
-            f"Disk I/O: read {_size(disk_io.read_bytes)} | write {_size(disk_io.write_bytes)}\n"
-            f"Interfaces:\n{_network_info()}\n"
-            "<b>Расширенная информация</b>\n\n"
-            f"🌐 Hostname: {socket.gethostname()}\n"
-            f"🧬 Kernel: {platform.platform()}\n"
-            f"📅 Запуск ОС: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}\n"
-            f"📈 Load average: {_load_average()}\n"
-            f"⚙️ Частота CPU: {_cpu_frequency()}\n"
-            f"🔋 Батарея: {_battery()}\n"
-            f"🌡 Температуры: {_temperatures()}\n"
-            f"💿 Swap: {_size(swap.used)}/{_size(swap.total)} ({_percent(swap.percent)})\n"
-            f"🧵 Процессы: {len(psutil.pids())}\n"
-            f"📡 Сеть: ↑ {_size(psutil.net_io_counters().bytes_sent)} | ↓ {_size(psutil.net_io_counters().bytes_recv)}\n"
-            f"⚡ Ping API: {f'{ping:.2f} ms' if ping is not None else 'ошибка'}\n\n"
-            f"<b>Процесс RimTUB</b>\n{_process_info()}\n\n"
-            "<b>Разделы диска</b>\n" + "\n".join(_disk_partitions()) + "\n\n"
-            f"📦 PID процесса: {os.getpid()}\n"
-            f"📁 Рабочая директория: {os.getcwd()}\n"
-            f"🧩 Архитектура: {platform.architecture()[0]}"
-        )
-
-        expanded = bq(expanded, expandable=True, escape_html=False)
-        text = f"{base}\n\n{expanded}"
-
-        chart = _system_chart((
-            ("CPU", cpu_usage),
-            ("RAM", memory.percent),
-            ("Swap", swap.percent),
-            ("Disk", disk.percent),
+        expanded_plain = "\n".join((
+            "<b>Hardware</b>",
+            f"CPU model: {_cpu_model()}",
+            f"CPU frequency: {frequency.current:.0f} MHz" if frequency else "CPU frequency: not available",
+            f"GPU: {_gpu_info()}",
+            f"CPU time: user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
+            f"CPU load average: {_load_average()}",
+            f"Temperatures: {_temperatures()}",
+            f"CPU flags: {_cpu_flags()}",
+            "",
+            "<b>Memory and storage</b>",
+            f"RAM available: {_size(memory.available)} · cached: {_size(getattr(memory, 'cached', 0))}",
+            f"Swap: {_size(swap.used)}/{_size(swap.total)} ({swap.percent:.1f}%)",
+            f"Disk I/O: read {_size(disk_io.read_bytes)} · write {_size(disk_io.write_bytes)}",
+            f"Disks: {'; '.join(_disks())}",
+            "",
+            "<b>Runtime and network</b>",
+            f"Hostname: {socket.gethostname()}",
+            f"Kernel: {platform.platform()}",
+            f"Boot: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
+            f"Network: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)} · packets {network_io.packets_sent:,}/{network_io.packets_recv:,}",
+            f"Interfaces: {'; '.join(_network_interfaces())}",
+            f"Processes: {len(psutil.pids())} · RimTUB: {_process_info()}",
+            f"Ping API: {f'{ping:.2f} ms' if ping is not None else 'error'}",
+            f"Executable: {sys.executable}",
+            f"Working directory: {os.getcwd()}",
         ))
-        if len(text) > 1024:
-            full_report = await paste(text)
-            caption = f"{base}\n\nПолный отчёт: {full_report}"
+        expanded = bq(expanded_plain, expandable=True, escape_html=False)
+        report = f"{base}\n\n{expanded}"
+
+        sections = (
+            ("Hardware", [f"CPU  {_cpu_model()}", f"GPU  {_gpu_info()}", f"Frequency  {frequency.current:.0f} MHz" if frequency else "Frequency  n/a", f"Load  {_load_average()}"]),
+            ("Runtime", [f"OS  {platform.platform()}", f"Python  {platform.python_version()} ({platform.python_implementation()})", f"Host  {socket.gethostname()}", f"PID  {os.getpid()}"]),
+            ("Memory / storage", [f"RAM  {_size(memory.used)} / {_size(memory.total)}", f"Available  {_size(memory.available)}", f"Swap  {_size(swap.used)} / {_size(swap.total)}", f"Disk I/O  R {_size(disk_io.read_bytes)} · W {_size(disk_io.write_bytes)}"]),
+            ("Network / process", [f"Traffic  ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}", f"Packets  {network_io.packets_sent:,} / {network_io.packets_recv:,}", f"Interfaces  {len(_network_interfaces())}", _process_info()]),
+        )
+        chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)), sections)
+
+        if len(report) > 1024:
+            caption = f"{base}\n\n📊 Подробный dashboard внутри изображения\nПолный текст: {await paste(report)}"
         else:
-            caption = text
+            caption = report
         await msg.reply_photo(chart, caption=caption[:1024])
         await msg.delete()

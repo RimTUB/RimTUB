@@ -1,5 +1,5 @@
 module_name: BetterSystemInfo
-version: 1.0.2
+version: 1.0.3
 native_RimTUB_version: 2.4
 available_RimTUB_versions:
     - 2.4
