@@ -1,0 +1,2 @@
+geopy>=2.4.1,<3
+pytimeparse2>=1.7.1,<2

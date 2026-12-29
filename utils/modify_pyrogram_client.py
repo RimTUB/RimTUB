@@ -47,7 +47,7 @@ class NCallbackQueryHandler():
 from kurimod.config import config
 
 from utils.helplist import *
-from utils.scripts import get_root, install_requirements, read_yaml
+from utils.scripts import get_root, install_requirements, install_requirements_file, read_yaml
 from utils.config import Config
 config.disable_startup_logs = True  # settings in this shit (kurimod) don't work
 from kurimod import Client
@@ -307,8 +307,17 @@ class ModifyPyrogramClient(Client):
             self.logger.error(f"{Path('plugins', module_name, 'manifest.yaml')} Not found! Skipping...")
             return
 
-        if manifest.get('requirements'):
-            install_requirements(manifest.get('requirements') or [])
+        module_path = Path(get_root(), 'plugins', module_name)
+        requirements_file = module_path / 'requirements.txt'
+        if requirements_file.is_file():
+            install_requirements_file(requirements_file)
+        elif manifest.get('requirements'):
+            self.logger.warning(
+                'Module %s uses the legacy manifest requirements format; '
+                'add requirements.txt because manifest requirements are deprecated.',
+                module_name,
+            )
+            install_requirements(manifest.get('requirements') or {})
 
         try:
             if restart:

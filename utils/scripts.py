@@ -501,6 +501,33 @@ def install_requirements(requirements: dict):
         logger.error("Can\'t install requirements, invalid type", exc_info=True)
 
 
+def install_requirements_file(file_path):
+    """Install a module's standard requirements.txt file."""
+    logger = logging.getLogger('RimTUB')
+    file_path = Path(file_path)
+    if not file_path.is_file():
+        return
+
+    logger.debug("Installing module requirements from %s", file_path)
+    if not _ensure_install_space(logger, str(file_path)):
+        return
+
+    try:
+        subprocess.check_call([
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "-r",
+            str(file_path),
+        ])
+    except Exception:
+        logger.error("Can't install requirements from %s", file_path, exc_info=True)
+    else:
+        logger.debug("Module requirements are ready: %s", file_path)
+
+
 def read_yaml(file_path: str):
     """
     Чтение YAML файла
