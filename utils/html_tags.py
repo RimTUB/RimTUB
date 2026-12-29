@@ -181,7 +181,7 @@ def emoji(id: int, emoticon: str) -> str:
     :param str emoticon: стандартный емодзи который будет показывается если у юзера не будет Telegram Premium
     :return str: Сгенерированный HTML тег для custom emoji
     """
-    return format_tag('emoji', emoticon, False, True, id=id)
+    return format_tag('tg-emoji', emoticon, False, True, {"emoji-id": id})
 
 import re
 
