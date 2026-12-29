@@ -30,9 +30,9 @@
 - [x] Emjwrite
 - [x] ModuleHelper
 - [x] Notes
-- [ ] PremiumEmojisTools
+- [x] PremiumEmojisTools
 - [x] Prettier
-- [ ] PythonRunner
+- [x] PythonRunner
 - [x] QrTools
 - [x] SystemInfo
 - [x] Terminal
