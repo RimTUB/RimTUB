@@ -16,6 +16,18 @@ from PIL import Image, ImageDraw, ImageFont
 from pyrogram.types import Message
 
 
+E_CHART = emoji(5174983383163339593, "📈")
+E_CPU = emoji(5172869086727635492, "🔲")
+E_GPU = emoji(5174870983869203111, "🎮")
+E_RAM = emoji(5174693704799093859, "🧠")
+E_DISK = emoji(5172884106228269676, "💾")
+E_NETWORK = emoji(5172888203627070189, "🌐")
+E_SYSTEM = emoji(5172685498350567983, "🖥️")
+E_TOOLS = emoji(5172474181664637769, "🗄️")
+E_CODE = emoji(5174912572037530196, "💻")
+E_MONITOR = emoji(5172909279031591716, "🖥️")
+
+
 
 
 def _size(value):
@@ -273,23 +285,23 @@ async def main(app: Client, mod: Module):
         ))
         uptime = sec_to_str(int(time.time() - psutil.boot_time()))
         base = "\n".join((
-            "📊 <b>Better System Info</b>",
+            f"{E_CHART} <b>Better System Info</b>",
             "",
-            "<b>⚡ Производительность</b>",
+            f"<b>{E_CPU} Производительность</b>",
             f"  ├ CPU: <b>{cpu:.1f}%</b>",
             f"  └ Ядра: {cpu_count} логических / {physical_cpu_count} физических",
             "",
-            "<b>💾 Память и диск</b>",
+            f"<b>{E_RAM} Память и диск</b>",
             f"  ├ RAM: <b>{_size(memory.used)}</b> из {_size(memory.total)} ({memory.percent:.1f}%)",
             f"  └ Диск: <b>{_size(disk.used)}</b> из {_size(disk.total)} ({disk.percent:.1f}%)",
             "",
-            "<b>🖥 Система</b>",
+            f"<b>{E_SYSTEM} Система</b>",
             f"  ├ ОС: {platform.system()} {platform.release()} ({platform.machine()})",
             f"  ├ Python: {platform.python_version()} · {platform.python_implementation()}",
             f"  └ Аптайм: {uptime}",
         ))
         expanded_plain = "\n".join((
-            "<b>🧩 Аппаратное обеспечение</b>",
+            f"<b>{E_CPU} Аппаратное обеспечение</b>",
             f"  ├ Модель CPU: {_short(_cpu_model())}",
             f"  ├ GPU: {_short(_gpu_info())}",
             f"  ├ Частота CPU: {frequency.current:.0f} MHz" if frequency else "  ├ Частота CPU: n/a",
@@ -298,7 +310,7 @@ async def main(app: Client, mod: Module):
             f"  ├ Время CPU: user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
             f"  └ Флаги CPU: {_cpu_flags()}",
             "",
-            "<b>💾 Память и накопители</b>",
+            f"<b>{E_DISK} Память и накопители</b>",
             f"  ├ RAM доступно: {_size(memory.available)}",
             f"  ├ RAM cache: {_size(getattr(memory, 'cached', 0))}",
             f"  ├ Swap: {_size(swap.used)} из {_size(swap.total)} ({swap.percent:.1f}%)",
@@ -306,7 +318,7 @@ async def main(app: Client, mod: Module):
             "  └ Разделы:",
             *[f"     • {disk_info}" for disk_info in _disks()],
             "",
-            "<b>🌐 Сеть и окружение</b>",
+            f"<b>{E_NETWORK} Сеть и окружение</b>",
             f"  ├ Хост: {socket.gethostname()}",
             f"  ├ Ядро: {_short(platform.platform())}",
             f"  ├ Загрузка системы: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
@@ -316,7 +328,7 @@ async def main(app: Client, mod: Module):
             *[f"     • {interface}" for interface in _network_interfaces()],
             f"  └ Ping: {f'{ping:.1f} ms' if ping is not None else 'ошибка'}",
             "",
-            "<b>🛠 RimTUB</b>",
+            f"<b>{E_TOOLS} RimTUB</b>",
             f"  ├ Процессы: {len(psutil.pids())}",
             f"  ├ Процесс: {_process_info()}",
             f"  ├ Исполняемый файл: {sys.executable}",
@@ -372,6 +384,68 @@ async def main(app: Client, mod: Module):
             f"  └ Рабочая папка: {os.getcwd()}",
         ))
         expanded = expanded_plain
+        base = "\n".join((
+            f"{E_CHART} <b>Better System Info</b>",
+            "",
+            f"<b>{E_CPU} Производительность</b>",
+            f"  ├ CPU: <b>{cpu:.1f}%</b>",
+            f"  └ Ядра: {cpu_count} логических / {physical_cpu_count} физических",
+            "",
+            f"<b>{E_RAM} Память и диск</b>",
+            f"  ├ RAM: <b>{_size(memory.used)}</b> из {_size(memory.total)} ({memory.percent:.1f}%)",
+            f"  └ Диск: <b>{_size(disk.used)}</b> из {_size(disk.total)} ({disk.percent:.1f}%)",
+            "",
+            f"<b>⏱ Аптайм:</b> {uptime}",
+        ))
+        expanded = (
+            expanded_plain
+            .replace("🧩", E_CPU)
+            .replace("💾", E_DISK)
+            .replace("🌐", E_NETWORK)
+            .replace("🛠", E_TOOLS)
+            .replace("GPU:", f"{E_GPU} GPU:")
+            .replace("ОС:", f"{E_SYSTEM} ОС:")
+        )
+        expanded = "\n".join((
+            f"{E_CPU} <b>АППАРАТНОЕ ОБЕСПЕЧЕНИЕ</b>",
+            "",
+            f"  ├ {E_CPU} <b>Модель CPU:</b> {_short(_cpu_model())}",
+            f"  ├ {E_GPU} <b>GPU:</b> {_short(_gpu_info())}",
+            f"  ├ {E_CPU} <b>Частота:</b> {frequency.current:.0f} MHz" if frequency else f"  ├ {E_CPU} <b>Частота:</b> n/a",
+            f"  ├ {E_MONITOR} <b>Нагрузка:</b> {_load_average()}",
+            f"  ├ {E_SYSTEM} <b>Температуры:</b> {_short(_temperatures())}",
+            f"  ├ {E_CPU} <b>Время CPU:</b> user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
+            f"  └ {E_CPU} <b>Флаги:</b> {_cpu_flags()}",
+            "",
+            f"{E_RAM} <b>ПАМЯТЬ И НАКОПИТЕЛИ</b>",
+            "",
+            f"  ├ {E_RAM} <b>Доступно RAM:</b> {_size(memory.available)}",
+            f"  ├ {E_RAM} <b>RAM cache:</b> {_size(getattr(memory, 'cached', 0))}",
+            f"  ├ {E_RAM} <b>Swap:</b> {_size(swap.used)} из {_size(swap.total)} ({swap.percent:.1f}%)",
+            f"  ├ {E_DISK} <b>Disk I/O:</b> чтение {_size(disk_io.read_bytes)} · запись {_size(disk_io.write_bytes)}",
+            f"  └ {E_DISK} <b>Разделы:</b>",
+            *[f"     • {disk_info}" for disk_info in _disks()],
+            "",
+            f"{E_NETWORK} <b>СЕТЬ И ОКРУЖЕНИЕ</b>",
+            "",
+            f"  ├ {E_SYSTEM} <b>ОС:</b> {_os_name()}",
+            f"  ├ {E_CODE} <b>Python:</b> {platform.python_version()} · {platform.python_implementation()}",
+            f"  ├ {E_TOOLS} <b>Хост:</b> {socket.gethostname()}",
+            f"  ├ {E_SYSTEM} <b>Ядро:</b> {_short(platform.platform())}",
+            f"  ├ {E_TOOLS} <b>Загрузка:</b> {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
+            f"  ├ {E_NETWORK} <b>Трафик:</b> ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}",
+            f"  ├ {E_NETWORK} <b>Пакеты:</b> отправлено {network_io.packets_sent:,} · получено {network_io.packets_recv:,}",
+            f"  ├ {E_NETWORK} <b>Интерфейсы:</b>",
+            *[f"     • {interface}" for interface in _network_interfaces()],
+            f"  └ {E_NETWORK} <b>Ping:</b> {f'{ping:.1f} ms' if ping is not None else 'ошибка'}",
+            "",
+            f"{E_TOOLS} <b>RIMTUB</b>",
+            "",
+            f"  ├ {E_TOOLS} <b>Процессы:</b> {len(psutil.pids())}",
+            f"  ├ {E_TOOLS} <b>Процесс:</b> {_process_info()}",
+            f"  ├ {E_CODE} <b>Исполняемый файл:</b> {sys.executable}",
+            f"  └ {E_CODE} <b>Рабочая папка:</b> {os.getcwd()}",
+        ))
         report = expanded
         chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
         buttons = Buttons([[
