@@ -1,5 +1,5 @@
 module_name: Aliases
-version: beta_1.0.1
+version: beta_1.0.2
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
     - 2.2
@@ -23,7 +23,8 @@ sections:
               arguments:
                   - {text: "алиас", req: Yes}
                   - {text: "Команда", req: Yes}
-              description: Добавить алиас
+                  - {text: "Аргументы", req: No}
+              description: Добавить алиас для команды
             - names: [delalias]
               arguments:
                   - {text: "алиас", req: Yes}
