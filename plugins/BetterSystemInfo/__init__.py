@@ -13,7 +13,7 @@ import psutil
 from PIL import Image, ImageDraw, ImageFont
 from pyrogram.types import Message
 
-from utils import Client, Module, bq, paste
+from utils import Client, Module, bq
 
 
 def _size(value):
@@ -27,6 +27,11 @@ def _size(value):
 
 def _percent(value):
     return f"{value:.1f}%"
+
+
+def _short(value, limit=120):
+    value = str(value)
+    return value if len(value) <= limit else value[:limit - 1] + "…"
 
 
 def _font(size, bold=False):
@@ -138,8 +143,8 @@ def _process_info():
         )
 
 
-def _dashboard(metrics, sections):
-    width, height = 1800, 1500
+def _dashboard(metrics):
+    width, height = 1800, 620
     bg, card, border = (11, 18, 32), (22, 32, 52), (51, 65, 85)
     white, muted = (241, 245, 249), (148, 163, 184)
     accents = ((56, 189, 248), (129, 140, 248), (244, 114, 182), (52, 211, 153))
@@ -147,7 +152,6 @@ def _dashboard(metrics, sections):
     draw = ImageDraw.Draw(image)
     title = _font(48, True)
     heading = _font(28, True)
-    body = _font(23)
     small = _font(19)
 
     draw.text((70, 42), "RimTUB  ·  BETTER SYSTEM INFO", fill=white, font=title)
@@ -156,7 +160,7 @@ def _dashboard(metrics, sections):
     card_width, card_height = 395, 190
     for index, (name, value) in enumerate(metrics):
         x = 70 + (index % 4) * 425
-        y = 155
+        y = 170
         color = accents[index]
         draw.rounded_rectangle((x, y, x + card_width, y + card_height), radius=22, fill=card, outline=border, width=2)
         draw.text((x + 25, y + 22), name, fill=white, font=heading)
@@ -164,22 +168,6 @@ def _dashboard(metrics, sections):
         bar_x, bar_y, bar_width = x + 25, y + 145, card_width - 50
         draw.rounded_rectangle((bar_x, bar_y, bar_x + bar_width, bar_y + 15), radius=8, fill=border)
         draw.rounded_rectangle((bar_x, bar_y, bar_x + int(bar_width * min(max(value, 0), 100) / 100), bar_y + 15), radius=8, fill=color)
-
-    for index, (heading_text, lines) in enumerate(sections):
-        column = index % 2
-        row = index // 2
-        x, y = 70 + column * 850, 390 + row * 340
-        draw.rounded_rectangle((x, y, x + 810, y + 300), radius=22, fill=card, outline=border, width=2)
-        draw.text((x + 25, y + 20), heading_text, fill=white, font=heading)
-        current_y = y + 70
-        for line in lines[:9]:
-            for chunk in (line[i:i + 88] for i in range(0, len(line), 88)):
-                draw.text((x + 25, current_y), chunk, fill=muted, font=body)
-                current_y += 30
-                if current_y > y + 270:
-                    break
-            if current_y > y + 270:
-                break
 
     output = BytesIO()
     output.name = "rimtub-better-system-info.png"
@@ -211,54 +199,40 @@ async def main(app: Client, mod: Module):
 
         base = (
             "📊 <b>Better System Info</b>\n\n"
-            f"🔧 CPU: {cpu:.1f}% | cores {cpu_count} (physical {physical_cpu_count})\n"
-            f"📊 RAM: {_size(memory.used)}/{_size(memory.total)} ({memory.percent:.1f}%)\n"
-            f"💾 Disk: {_size(disk.used)}/{_size(disk.total)} ({disk.percent:.1f}%)\n"
-            f"🐍 Python: {platform.python_version()} | {platform.python_implementation()}\n"
-            f"🖥 OS: {platform.system()} {platform.release()} | {platform.machine()}\n"
-            f"🕒 Uptime: {_size(time.time() - psutil.boot_time())}"
+            f"<b>CPU</b>  {cpu:.1f}%  ·  {cpu_count} cores ({physical_cpu_count} physical)\n"
+            f"<b>RAM</b>  {_size(memory.used)} / {_size(memory.total)}  ·  {memory.percent:.1f}%\n"
+            f"<b>Disk</b>  {_size(disk.used)} / {_size(disk.total)}  ·  {disk.percent:.1f}%\n"
+            f"<b>Python</b>  {platform.python_version()} · {platform.python_implementation()}\n"
+            f"<b>OS</b>  {platform.system()} {platform.release()} · {platform.machine()}\n"
+            f"<b>Uptime</b>  {_size(time.time() - psutil.boot_time())}"
         )
         expanded_plain = "\n".join((
             "<b>Hardware</b>",
-            f"CPU model: {_cpu_model()}",
-            f"CPU frequency: {frequency.current:.0f} MHz" if frequency else "CPU frequency: not available",
-            f"GPU: {_gpu_info()}",
-            f"CPU time: user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
-            f"CPU load average: {_load_average()}",
-            f"Temperatures: {_temperatures()}",
-            f"CPU flags: {_cpu_flags()}",
+            f"CPU model: {_short(_cpu_model())}",
+            f"GPU: {_short(_gpu_info())}",
+            f"Frequency: {frequency.current:.0f} MHz" if frequency else "Frequency: n/a",
+            f"Load: {_load_average()} · temperature: {_short(_temperatures())}",
             "",
-            "<b>Memory and storage</b>",
-            f"RAM available: {_size(memory.available)} · cached: {_size(getattr(memory, 'cached', 0))}",
+            "<b>Runtime</b>",
+            f"Host: {socket.gethostname()} · kernel: {_short(platform.platform())}",
             f"Swap: {_size(swap.used)}/{_size(swap.total)} ({swap.percent:.1f}%)",
-            f"Disk I/O: read {_size(disk_io.read_bytes)} · write {_size(disk_io.write_bytes)}",
-            f"Disks: {'; '.join(_disks())}",
-            "",
-            "<b>Runtime and network</b>",
-            f"Hostname: {socket.gethostname()}",
-            f"Kernel: {platform.platform()}",
-            f"Boot: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
-            f"Network: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)} · packets {network_io.packets_sent:,}/{network_io.packets_recv:,}",
-            f"Interfaces: {'; '.join(_network_interfaces())}",
-            f"Processes: {len(psutil.pids())} · RimTUB: {_process_info()}",
-            f"Ping API: {f'{ping:.2f} ms' if ping is not None else 'error'}",
-            f"Executable: {sys.executable}",
-            f"Working directory: {os.getcwd()}",
+            f"Network: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}",
+            f"Disk I/O: R {_size(disk_io.read_bytes)} · W {_size(disk_io.write_bytes)}",
+            f"Processes: {len(psutil.pids())} · ping: {f'{ping:.1f} ms' if ping is not None else 'error'}",
         ))
         expanded = bq(expanded_plain, expandable=True, escape_html=False)
         report = f"{base}\n\n{expanded}"
-
-        sections = (
-            ("Hardware", [f"CPU  {_cpu_model()}", f"GPU  {_gpu_info()}", f"Frequency  {frequency.current:.0f} MHz" if frequency else "Frequency  n/a", f"Load  {_load_average()}"]),
-            ("Runtime", [f"OS  {platform.platform()}", f"Python  {platform.python_version()} ({platform.python_implementation()})", f"Host  {socket.gethostname()}", f"PID  {os.getpid()}"]),
-            ("Memory / storage", [f"RAM  {_size(memory.used)} / {_size(memory.total)}", f"Available  {_size(memory.available)}", f"Swap  {_size(swap.used)} / {_size(swap.total)}", f"Disk I/O  R {_size(disk_io.read_bytes)} · W {_size(disk_io.write_bytes)}"]),
-            ("Network / process", [f"Traffic  ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}", f"Packets  {network_io.packets_sent:,} / {network_io.packets_recv:,}", f"Interfaces  {len(_network_interfaces())}", _process_info()]),
-        )
-        chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)), sections)
-
-        if len(report) > 1024:
-            caption = f"{base}\n\n📊 Подробный dashboard внутри изображения\nПолный текст: {await paste(report)}"
-        else:
-            caption = report
-        await msg.reply_photo(chart, caption=caption[:1024])
+        chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
+        caption = report
+        if len(caption) > 1024:
+            compact = "\n".join((
+                "<b>Hardware</b>",
+                f"CPU: {_short(_cpu_model())}",
+                f"GPU: {_short(_gpu_info())}",
+                f"Frequency: {frequency.current:.0f} MHz" if frequency else "Frequency: n/a",
+                f"Load: {_load_average()}",
+            ))
+            compact = compact[:500]
+            caption = f"{base}\n\n{bq(compact, expandable=True, escape_html=False)}"
+        await msg.reply_photo(chart, caption=caption)
         await msg.delete()
