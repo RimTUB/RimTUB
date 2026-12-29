@@ -12,6 +12,7 @@
 - [x] Admin
 - [x] AI
 - [x] Aliases
+- [x] BetterSystemInfo
 - [x] Buttons
 - [x] Calculator
 - [x] ChatTools
@@ -20,20 +21,20 @@
 - [x] Emjwrite
 - [x] Googler
 - [x] ModuleHelper
-- [ ] Notes
-- [ ] PremiumEmojisTools
-- [ ] Prettier
+- [x] Notes
+- [x] PremiumEmojisTools
+- [x] Prettier
 - [x] PythonRunner
-- [ ] QrTools
-- [ ] SystemInfo
-- [ ] Terminal
+- [x] QrToolss
+- [x] SystemInfo
+- [x] Terminal
 - [x] TimeTools
 - [x] Translate
-- [ ] Type
-- [ ] UBLog
-- [ ] UserBot
+- [x] Type
+- [x] UBLog
+- [x] UserBot
 - [x] Weather
-- [ ] X0
+- [x] X0
 
 ## Разбор лога запуска от 22.12.2026
 
@@ -54,4 +55,4 @@
 
 ### Низкий приоритет
 
-- [ ] **Добавить контроль места перед `pip install`.** Отдельно проверять свободное место и чистить кэш перед загрузкой крупных бинарных пакетов (`Pillow`, `lxml`), чтобы ошибка появлялась до частичной установки.
+- [x] **Добавить контроль места перед `pip install`.** Отдельно проверять свободное место и чистить кэш перед загрузкой крупных бинарных пакетов (`Pillow`, `lxml`), чтобы ошибка появлялась до частичной установки.
