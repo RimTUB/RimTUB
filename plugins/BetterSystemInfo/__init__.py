@@ -181,8 +181,7 @@ def _dashboard(metrics):
 async def main(app: Client, mod: Module):
     @mod.callback("bsinfo_full")
     async def show_full_info(call: C):
-        key = f"bsinfo:{call.message.chat.id}:{call.message.id}"
-        report = mod.st.get(key)
+        report = call.extra_data.get("report")
         if not report:
             return await call.answer("Отчёт устарел, запусти .bsinfo ещё раз", show_alert=True)
         await call.answer("Отправляю полный отчёт")
@@ -250,7 +249,14 @@ async def main(app: Client, mod: Module):
         expanded = bq(expanded_plain, expandable=True, escape_html=False)
         report = f"{base}\n\n{expanded}"
         chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
-        buttons = await mod.prepare_buttons(Buttons([[Button("Показать всё", callback_data="bsinfo_full")]]))
-        photo = await msg.reply_photo(chart, caption=base, reply_markup=buttons)
-        mod.st.set(f"bsinfo:{photo.chat.id}:{photo.id}", report)
+        await msg.reply_photo(chart, caption=base)
+        buttons = Buttons([[
+            Button("Показать всё", callback_data="bsinfo_full", extra_data={"report": report}),
+        ]])
+        await mod.send_buttons(
+            msg.chat.id,
+            "📊 Основные данные показаны на изображении. Расширенный отчёт:",
+            buttons,
+            message_thread_id=msg.message_thread_id,
+        )
         await msg.delete()
