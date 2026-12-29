@@ -86,6 +86,7 @@ def _load_bot_helper_handlers(bot):
                     parse_mode=bot.parse_mode,
                     reply_markup=data.get('buttons'),
                 )
+                bot.logger.debug(data['text'])
             else:
                 result = InlineQueryResultArticle(
                     '1',
