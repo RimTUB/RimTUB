@@ -249,14 +249,15 @@ async def main(app: Client, mod: Module):
         expanded = bq(expanded_plain, expandable=True, escape_html=False)
         report = f"{base}\n\n{expanded}"
         chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
-        await msg.reply_photo(chart, caption=base)
         buttons = Buttons([[
             Button("Показать всё", callback_data="bsinfo_full", extra_data={"report": report}),
         ]])
         await mod.send_buttons(
             msg.chat.id,
-            "📊 Основные данные показаны на изображении. Расширенный отчёт:",
+            base,
             buttons,
+            photo=chart,
+            caption=base,
             message_thread_id=msg.message_thread_id,
         )
         await msg.delete()

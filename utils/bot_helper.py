@@ -3,7 +3,13 @@ from typing import Any, List, Optional, Union
 
 from utils.misc import _objects
 from pyrogram import filters
-from pyrogram.types import InlineQuery,  InlineQueryResultArticle, InputTextMessageContent, CallbackQuery
+from pyrogram.types import (
+    InlineQuery,
+    InlineQueryResultArticle,
+    InlineQueryResultCachedPhoto,
+    InputTextMessageContent,
+    CallbackQuery,
+)
 from pyrogram.types import InlineKeyboardMarkup as Buttons, InlineKeyboardButton as Button
 
 
@@ -71,6 +77,25 @@ def _load_bot_helper_handlers(bot):
         _, id = i.query.split(':')
         data = _objects.get(id)
         if data:
-            await bot.answer_inline_query(i.id, [
-                InlineQueryResultArticle('1', InputTextMessageContent(data['text'], bot.parse_mode, **data.get('input_text_message_content_params', {})), id='0', reply_markup=data.get('buttons'))
-            ])
+            if data.get('photo_file_id'):
+                result = InlineQueryResultCachedPhoto(
+                    id='0',
+                    photo_file_id=data['photo_file_id'],
+                    title=data.get('title', 'Photo'),
+                    caption=data.get('caption', data['text']),
+                    parse_mode=bot.parse_mode,
+                    reply_markup=data.get('buttons'),
+                )
+            else:
+                result = InlineQueryResultArticle(
+                    '1',
+                    InputTextMessageContent(
+                        data['text'],
+                        bot.parse_mode,
+                        **data.get('input_text_message_content_params', {}),
+                    ),
+                    id='0',
+                    reply_markup=data.get('buttons'),
+                )
+
+            await bot.answer_inline_query(i.id, [result])
