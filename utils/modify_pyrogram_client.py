@@ -210,7 +210,7 @@ class ModifyPyrogramClient(Client):
 
         :return: None
         """
-        [_ async for _ in self.get_dialogs()]
+        [_ async for _ in self.get_dialogs(limit=Config.DIALOGS_LIMIT)]
 
     async def start(self, *args, **kwargs):
         """
@@ -327,7 +327,7 @@ class ModifyPyrogramClient(Client):
 
         try:
             if restart:
-                await self.stop_module(module_name, unload_help=unload_help, delete_from_sys_modules=False)
+                await self.stop_module(module_name, unload_help=unload_help, delete_from_sys_modules=True)
                 if module_name in self._module_groups:
                     for group in self._module_groups[module_name]:
                         for row in self._on_ready_funcs.copy():
@@ -402,12 +402,15 @@ class ModifyPyrogramClient(Client):
             return
         self.logger.debug(f"Stopping module {module_name}")
         if delete_from_sys_modules:
-            try: 
-                del sys.modules['plugins.' + module_name]
-            except: 
-                pass
-            else: 
-                self.logger.debug(f"Unloaded {module_name} from memory")
+            module_prefix = f'plugins.{module_name}'
+            unloaded = [
+                name for name in sys.modules
+                if name == module_prefix or name.startswith(f'{module_prefix}.')
+            ]
+            for name in unloaded:
+                del sys.modules[name]
+            if unloaded:
+                self.logger.debug(f"Unloaded {module_name} and {len(unloaded) - 1} submodule(s) from memory")
     
         for task in self._module_tasks.get(module_name, []).copy():
             try: 
@@ -422,6 +425,12 @@ class ModifyPyrogramClient(Client):
             for handler in self.dispatcher.groups.get(group, []):
                 self.remove_handler(handler, group)
                 self.logger.debug(f"Handler {handler} (module {module_name}, group {group}) removed")
+        module_groups = self._module_groups.pop(module_name, [])
+        self._on_ready_funcs = [
+            row for row in self._on_ready_funcs
+            if row[0] not in module_groups
+        ]
+        self._all_mods = [mod for mod in self._all_mods if mod.name != module_name]
         if unload_help:
             try: 
                 del helplist.modules[module_name]
@@ -484,6 +493,10 @@ class ModifyPyrogramClient(Client):
         ev = asyncio.get_event_loop()
         task = ev.create_task(__wrapper(coro, self.logger))
         self._module_tasks[module_name].append(task)
+        task.add_done_callback(
+            lambda completed: self._module_tasks.get(module_name, []).remove(completed)
+            if completed in self._module_tasks.get(module_name, []) else None
+        )
         self.logger.debug(f'Task {task} was created (module {repr(module_name)})')
         return task
 

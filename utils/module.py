@@ -248,6 +248,7 @@ class Module(SingletonByAttribute):
                 raise RuntimeError('Не удалось загрузить фото для inline-сообщения') from upload_error
 
         _objects[id] = dict(
+            _created_at=time.monotonic(),
             text=text,
             buttons=buttons,
             photo_file_id=photo_file_id,
@@ -258,6 +259,7 @@ class Module(SingletonByAttribute):
 
         results = await self.client.get_inline_bot_results(self.client.bot_username, f"iqm:{id}")
         sent_message = await self.client.send_inline_bot_result(chat_id, results.query_id, results.results[0].id, **kwargs)
+        _objects.pop(id, None)
 
         if upload_message is not None:
             try:

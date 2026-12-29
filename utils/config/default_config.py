@@ -33,6 +33,10 @@ class DefaultConfig:
     NETWORK_RETRY_ATTEMPTS: int = 3
     NETWORK_RETRY_BACKOFF: int|float = 0.5
 
+    DIALOGS_LIMIT: int = 128
+    CLIENT_WORKERS: int = 8
+    INLINE_OBJECT_TTL: int = 300
+
     CHECK_HASH_URL: str = "https://rimtub.pp.ua/api/checkHash/{hash}"
     DML_WHITELIST: List[str] = ['rimtub.pp.ua']
 

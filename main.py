@@ -140,6 +140,9 @@ async def start():
         hide_password=True,
         parse_mode=ParseMode.HTML,
         sleep_threshold=30,
+        workers=Config.CLIENT_WORKERS,
+        max_message_cache_size=100,
+        max_topic_cache_size=50,
         link_preview_options=LinkPreviewOptions(is_disabled=Conf.DISABLE_DEFAULT_LINK_PREVIEW)
     )
     bot.logger = bot_logger
@@ -167,10 +170,9 @@ async def start():
             hide_password=True,
             parse_mode=ParseMode.HTML,
             sleep_threshold=30,
-            # max_message_cache_size = 10,
-            # max_topic_cache_size = 10,
-            # fetch_topics = False,
-            # fetch_stories = False,
+            workers=Config.CLIENT_WORKERS,
+            max_message_cache_size=100,
+            max_topic_cache_size=50,
             num=i,
             logger=account_logger,
             bot=bot

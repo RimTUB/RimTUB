@@ -1,7 +1,10 @@
+import asyncio
+import time
 from typing import Any, List, Optional, Union
 
 
 from utils.misc import _objects
+from utils.config import Config
 from pyrogram import filters
 from pyrogram.types import (
     InlineQuery,
@@ -71,6 +74,20 @@ class C(CallbackQuery):
 
 def _load_bot_helper_handlers(bot):
 
+    async def _cleanup_inline_objects():
+        while True:
+            await asyncio.sleep(min(max(Config.INLINE_OBJECT_TTL, 1), 60))
+            now = time.monotonic()
+            for object_id, data in list(_objects.items()):
+                # Старые записи без метки тоже считаем протухшими.
+                created_at = data.get('_created_at', 0)
+                if now - created_at >= Config.INLINE_OBJECT_TTL:
+                    _objects.pop(object_id, None)
+
+    cleanup_task = getattr(bot, '_rimtub_inline_cleanup_task', None)
+    if cleanup_task is None or cleanup_task.done():
+        bot._rimtub_inline_cleanup_task = asyncio.create_task(_cleanup_inline_objects())
+
     @bot.on_inline_query(filters.create(lambda _, __, i: i.query.startswith('iqm:')))
     async def _all_inline(_, i: InlineQuery):
         bot.logger.debug(f'got inline query. {i}')
@@ -100,3 +117,4 @@ def _load_bot_helper_handlers(bot):
                 )
 
             await bot.answer_inline_query(i.id, [result])
+            _objects.pop(id, None)
