@@ -4,6 +4,9 @@ module_name: UserBot
 # версия модуля
 version: 2.2-1.0.0
 native_RimTUB_version: 2.1.1  # оригинальная версия RimTUB на которую писался модуль
+available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
 online_check_RimTUB_versions: Off  # чекать ли онлайн доступные версии ЮБ (в разработке)
 
 description: |  # описание модуля

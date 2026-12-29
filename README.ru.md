@@ -11,7 +11,7 @@
 
 ![UserBot for Telegram](https://img.shields.io/badge/UserBot%20for%20-Telegram-blue)
 ![Works on Windows, Linux, macOS, MavisHost](https://img.shields.io/badge/Works%20on%20-%20Windows%2C%20Linux%2C%20macOS%2C%20MavisHost-green)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Python](https://img.shields.io/badge/python-3.14-blue)
 ![License](https://img.shields.io/badge/license-GPLv3-green)
 ![Status](https://img.shields.io/badge/status-Active-brightgreen)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/RimTUB/RimTUB/total?color=magenta)
@@ -113,7 +113,7 @@
 ### 🔹 Шаг 4. Установи Python
 1. Перейди на сайт [python.org](https://www.python.org/).  
 2. Наведи мышку на "Downloads" и выбери **Windows**.  
-3. Нажми **"Download Python 3.11.9"**.
+3. Нажми **"Download Python 3.14"**.
 4. Когда установщик скачается — **ОБЯЗАТЕЛЬНО поставь галочку "Add Python to PATH"**, а потом нажми **"Install Now"**.  
 5. Дождись окончания установки и закрой окно.
 
@@ -253,7 +253,7 @@
 2. Введи следующую команду для обновления пакетов и установки зависимостей:
    ```sh
    sudo apt update
-   sudo apt install git python3.11 python3.11-venv -y
+   sudo apt install git python3.14 python3.14-venv -y
    ```
 
 ---
@@ -299,7 +299,7 @@
 ### 🔹 Шаг 5. Создай и активируй виртуальное окружение
 1. Введи команду для создания виртуального окружения:
    ```sh
-   python3.11 -m venv .venv
+   python3.14 -m venv .venv
    ```
 2. Активируй виртуальное окружение:
    ```sh
@@ -344,9 +344,9 @@
    ```
    Следуй инструкциям в терминале для завершения установки.
    
-3. Установи Python 3.11 и Git через Homebrew:
+3. Установи Python 3.14 и Git через Homebrew:
    ```sh
-   brew install git python@3.11
+   brew install git python@3.14
    ```
 
 ---
@@ -391,7 +391,7 @@
 ### 🔹 Шаг 5. Создай и активируй виртуальное окружение
 1. Введи команду для создания виртуального окружения:
    ```sh
-   python3.11 -m venv .venv
+   python3.14 -m venv .venv
    ```
 2. Активируй виртуальное окружение:
    ```sh
@@ -525,23 +525,23 @@ libgdbm-dev libdb5.3-dev libbz2-dev libexpat1-dev liblzma-dev \
 tk-dev uuid-dev libffi-dev
 
 cd /tmp
-wget https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz
-tar -xvf Python-3.11.9.tgz
-cd Python-3.11.9
+wget https://www.python.org/ftp/python/3.14.0/Python-3.14.0.tgz
+tar -xvf Python-3.14.0.tgz
+cd Python-3.14.0
 
 ./configure --enable-optimizations
 make -j$(nproc)
 sudo make altinstall
 
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/python
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/python3
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/py
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/py3
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/python
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/python3
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/py
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/py3
 
 py -m ensurepip
 
-sudo ln -sf /usr/local/bin/pip3.11 /usr/bin/pip
-sudo ln -sf /usr/local/bin/pip3.11 /usr/bin/pip3
+sudo ln -sf /usr/local/bin/pip3.14 /usr/bin/pip
+sudo ln -sf /usr/local/bin/pip3.14 /usr/bin/pip3
 
 cd ..
 cd ..

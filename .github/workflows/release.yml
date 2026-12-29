@@ -6,9 +6,9 @@ on:
       version:
         description: "Tag & archive name (e.g. dev-1.2.3-4)"
         required: true
-      #version_tuple:
-      #  description: "Tuple (e.g. \"(1, 2, 3, 'dev', 4)\")"
-      #  required: true
+      version_tuple:
+        description: "Tuple (e.g. \"(1, 2, 3, 'dev', 4)\")"
+        required: true
       version_type:
         description: "Release/Dev/Test/Beta/Alpha/Pre"
         default: "Release"
@@ -42,13 +42,17 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.11'
+        python-version: '3.14'
 
     - name: Bump version in source
       run: |
         file="utils/config/default_config.py"
-        sed -i -E "s/^VERSION = .*/VERSION = '${{ github.event.inputs.version }}'/" "$file"
-        sed -i -E "s/^VERSION_TUPLE = .*/VERSION_TUPLE = ${{ github.event.inputs.version_tuple }}/" "$file"
+        test -n "${{ github.event.inputs.version }}"
+        test -n "${{ github.event.inputs.version_tuple }}"
+        sed -i -E "s|^([[:space:]]*)VERSION[[:space:]]*=.*|\1VERSION = '${{ github.event.inputs.version }}'|" "$file"
+        sed -i -E "s|^([[:space:]]*)VERSION_TUPLE[[:space:]]*=.*|\1VERSION_TUPLE = ${{ github.event.inputs.version_tuple }}|" "$file"
+        grep -F "VERSION = '${{ github.event.inputs.version }}'" "$file"
+        grep -F "VERSION_TUPLE = ${{ github.event.inputs.version_tuple }}" "$file"
         git diff --color
 
     - id: prev
@@ -58,6 +62,7 @@ jobs:
     - name: Build archive
       run: |
         zip -r "RimTUB_${{ github.event.inputs.version }}.zip" . -x '.git*' 'tests/*'
+        test -s "RimTUB_${{ github.event.inputs.version }}.zip"
 
     - id: changelog
       run: |
@@ -84,13 +89,19 @@ jobs:
 
         git add utils/config/default_config.py
 
+        if git show-ref --verify --quiet "refs/tags/${{ github.event.inputs.version }}"; then
+          echo "Tag already exists: ${{ github.event.inputs.version }}" >&2
+          exit 1
+        fi
+
         if git diff --cached --quiet; then
-          echo "⏭️ No changes to commit"
+          git commit --allow-empty -m "Release ${{ github.event.inputs.version }}"
         else
           git commit -m "Release ${{ github.event.inputs.version }}"
-          git tag "${{ github.event.inputs.version }}"
-          git push --follow-tags
         fi
+
+        git tag -a "${{ github.event.inputs.version }}" -m "Release ${{ github.event.inputs.version }}"
+        git push origin HEAD --follow-tags
 
     - name: Create release
       uses: softprops/action-gh-release@v2

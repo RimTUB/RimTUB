@@ -2,6 +2,8 @@ module_name: Notes
 version: 2.0.2(rimtub-2.1.1)
 native_RimTUB_version: 2.1
 available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
     - 2.1
 online_check_RimTUB_versions: Off
 description: "заметки 2.0"
