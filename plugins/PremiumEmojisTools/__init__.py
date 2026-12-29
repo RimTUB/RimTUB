@@ -123,7 +123,7 @@ async def main(app: Client, mod: Module):
             emojis = {}
             for emj in emjs:
                 gef_logger.debug('parsing emoji tag')
-                emojis[str(emj)] = int(emj.attrs['id'])
+                emojis[str(emj)] = int(emj.attrs['emoji-id'])
 
             stickers = await app.get_custom_emoji_stickers(list(emojis.values()))
             gef_logger.debug('stickers fetched=%d', len(stickers))
