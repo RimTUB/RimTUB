@@ -117,7 +117,7 @@ async def main(app: Client, mod: Module):
             gef_logger.debug('html collected length=%d', len(html))
             bs = BeautifulSoup(html, 'lxml')
             gef_logger.debug('html parsed')
-            emjs = bs.find_all('emoji')
+            emjs = bs.find_all('tg-emoji')
             gef_logger.debug('emoji tags=%d', len(emjs))
             
             emojis = {}
