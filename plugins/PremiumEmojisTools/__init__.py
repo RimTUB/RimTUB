@@ -105,44 +105,65 @@ async def main(app: Client, mod: Module):
     
     @cmd('gef')
     async def _gef(_, msg: M):
+        gef_logger = mod.logger.getChild('gef')
         try:
-            mod.logger.info('working')
+            gef_logger.debug('started')
             html = getattr(msg.text, 'html', None) or getattr(msg.caption, 'html', None) or ''
+            gef_logger.debug('initial html length=%d', len(html))
             if r := msg.reply_to_message:
+                gef_logger.debug('reply found id=%s', r.id)
                 html += getattr(getattr(msg.quote, 'text', None), 'html', None) or getattr(r.caption, 'html', None) or getattr(r.text, 'html', None) or ''
                 
+            gef_logger.debug('html collected length=%d', len(html))
             bs = BeautifulSoup(html, 'lxml')
+            gef_logger.debug('html parsed')
             emjs = bs.find_all('emoji')
+            gef_logger.debug('emoji tags=%d', len(emjs))
             
             emojis = {}
             for emj in emjs:
+                gef_logger.debug('parsing emoji tag')
                 emojis[str(emj)] = int(emj.attrs['id'])
 
             stickers = await app.get_custom_emoji_stickers(list(emojis.values()))
+            gef_logger.debug('stickers fetched=%d', len(stickers))
             for emoji, sticker in zip(emojis.keys(), stickers):
+                gef_logger.debug('processing file_id=%s mime=%s', sticker.file_id, sticker.mime_type)
                 if sticker.mime_type == 'image/webp':
+                    gef_logger.debug('downloading webp')
                     file = await app.download_media(sticker, in_memory=True)
+                    gef_logger.debug('webp downloaded')
                     file.name = f'{sticker.file_id}.png'
                     am= await msg.reply_photo(file, caption=emoji)
                     await am.reply_document(file, caption='В виде файла', force_document=True)
                 elif sticker.mime_type == 'video/webm':
+                    gef_logger.debug('downloading webm')
                     file = await app.download_media(sticker, in_memory=True)
+                    gef_logger.debug('webm downloaded')
                     file.name = f'{sticker.file_id}.gif'
                     am = await msg.reply_animation(file, caption=emoji)
                     await am.reply_document(file, caption='В виде файла', force_document=True)
                 elif sticker.mime_type == 'application/x-tgsticker':
+                    gef_logger.debug('TGS detected; loading api data')
                     api_data = await mod.db.get('api_data', {})
+                    gef_logger.debug('api data present=%s', bool(api_data))
                     if not api_data:
                         return await msg.edit('api_data не задана! Конвертация невозможна.')
                     
                     t = f"Конвертирую емодзи {emoji}. Это займет около минуты."
+                    gef_logger.debug('sending conversion status')
                     lm = await msg.reply(t)
+                    gef_logger.debug('status sent id=%s', lm.id)
                     
                     file_path = mod.path / f'{int(time.time())}{generate_random_identifier(5)}.tgs'
                     out_path  = mod.path / f'{int(time.time())}{generate_random_identifier(5)}.gif'
+                    gef_logger.debug('paths prepared input=%s output=%s', file_path, out_path)
+                    gef_logger.debug('downloading TGS')
                     await app.download_media(sticker, file_path)
+                    gef_logger.debug('TGS downloaded')
                     
                     async def loading(status, percents, error_message):
+                        gef_logger.debug('conversion callback status=%s percent=%s', status, percents)
                         try:
                             if percents:
                                 await lm.edit(t+f'\nКонвертация {percents}%')
@@ -154,11 +175,20 @@ async def main(app: Client, mod: Module):
                         except MessageNotModified:
                             pass
                     
+                    gef_logger.debug('starting conversion')
                     await convert(file_path, out_path, loading=loading)
+                    gef_logger.debug('conversion finished exists=%s', out_path.exists())
+                    gef_logger.debug('sending converted animation')
                     am = await lm.reply_animation(out_path, caption=emoji)
+                    gef_logger.debug('converted animation sent id=%s', am.id)
                     await am.reply_document(out_path, caption='В виде файла', force_document=True)
+                    gef_logger.debug('removing output file')
                     try_(os.remove(out_path))
+                    gef_logger.debug('TGS branch finished')
                 else:
+                    gef_logger.debug('unsupported mime=%s', sticker.mime_type)
                     await msg.reply(f"Упс! Формат емодзи {emoji} ({sticker.mime_type}) не поддерживается!")
+            gef_logger.debug('finished successfully')
         except:
+            gef_logger.exception('failed')
             await msg.edit(f"Ошибка!\n{await paste(format_exc())}")
