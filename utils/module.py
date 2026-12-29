@@ -233,7 +233,7 @@ class Module(SingletonByAttribute):
                 try:
                     if hasattr(photo, 'seek'):
                         photo.seek(0)
-                    upload_message = await self.bot.send_photo(upload_chat_id, photo)
+                    upload_message = await self.client.bot.send_photo(upload_chat_id, photo)
                     photo_file_id = upload_message.photo.file_id
                     break
                 except Exception as error:
@@ -261,7 +261,7 @@ class Module(SingletonByAttribute):
 
         if upload_message is not None:
             try:
-                await self.bot.delete_messages(upload_message.chat.id, upload_message.id)
+                await self.client.bot.delete_messages(upload_message.chat.id, upload_message.id)
             except Exception:
                 self.logger.debug('[Buttons] Can\'t remove temporary inline photo', exc_info=True)
         
