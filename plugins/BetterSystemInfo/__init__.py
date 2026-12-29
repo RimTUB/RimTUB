@@ -185,11 +185,14 @@ async def main(app: Client, mod: Module):
         if not report:
             return await call.answer("Отчёт устарел, запусти .bsinfo ещё раз", show_alert=True)
         await call.answer("Отправляю полный отчёт")
+        source_message = getattr(call, "message", None) or call.extra_data.get("message")
+        if source_message is None:
+            return await call.answer("Не удалось определить чат для отправки отчёта", show_alert=True)
         for offset in range(0, len(report), 4096):
             await app.send_message(
-                call.message.chat.id,
+                source_message.chat.id,
                 report[offset:offset + 4096],
-                reply_to_message_id=call.message.id if offset == 0 else None,
+                reply_to_message_id=source_message.id if offset == 0 else None,
             )
 
     @mod.cmd("bsinfo")
@@ -219,7 +222,7 @@ async def main(app: Client, mod: Module):
             f"<b>Disk</b>  {_size(disk.used)} / {_size(disk.total)}  ·  {disk.percent:.1f}%\n"
             f"<b>Python</b>  {platform.python_version()} · {platform.python_implementation()}\n"
             f"<b>OS</b>  {platform.system()} {platform.release()} · {platform.machine()}\n"
-            f"<b>Uptime</b>  {_size(time.time() - psutil.boot_time())}"
+            f"<b>Uptime</b>  {sec_to_str(int(time.time() - psutil.boot_time()))}"
         )
         expanded_plain = "\n".join((
             "<b>Hardware</b>",
