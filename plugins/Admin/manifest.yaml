@@ -69,6 +69,9 @@ sections:
               description: Удалить сообщения от отмеченного стартового сообщения до команды
         features: ~
 
+check_requirements: |
+    import pytimeparse2
+
 requirements:
     pytimeparse2:
         check: import pytimeparse2; assert pytimeparse2.__version__ == "1.7.1"

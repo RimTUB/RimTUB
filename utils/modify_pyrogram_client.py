@@ -47,7 +47,7 @@ class NCallbackQueryHandler():
 from kurimod.config import config
 
 from utils.helplist import *
-from utils.scripts import get_root, install_requirements, install_requirements_file, read_yaml
+from utils.scripts import check_requirements, get_root, install_requirements, install_requirements_file, read_yaml
 from utils.config import Config
 config.disable_startup_logs = True  # settings in this shit (kurimod) don't work
 from kurimod import Client
@@ -310,7 +310,13 @@ class ModifyPyrogramClient(Client):
         module_path = Path(get_root(), 'plugins', module_name)
         requirements_file = module_path / 'requirements.txt'
         if requirements_file.is_file():
-            install_requirements_file(requirements_file)
+            check_code = manifest.get('check_requirements')
+            if check_code and check_requirements(check_code):
+                self.logger.debug('Module requirements are already satisfied: %s', module_name)
+            else:
+                if check_code:
+                    self.logger.debug('Module requirements check failed: %s', module_name)
+                install_requirements_file(requirements_file)
         elif manifest.get('requirements'):
             self.logger.warning(
                 'Module %s uses the legacy manifest requirements format; '

@@ -528,6 +528,15 @@ def install_requirements_file(file_path):
         logger.debug("Module requirements are ready: %s", file_path)
 
 
+def check_requirements(check_code: str) -> bool:
+    """Run a module-provided dependency check without installing anything."""
+    try:
+        exec(check_code, {})
+    except Exception:
+        return False
+    return True
+
+
 def read_yaml(file_path: str):
     """
     Чтение YAML файла

@@ -27,6 +27,12 @@ sections:
             
               
 
+check_requirements: |
+    import bs4
+    import lxml
+    import imageio
+    import lottie
+
 requirements:
     beautifulsoup4:
         check: import bs4; assert bs4.__version__ == "4.13.3"

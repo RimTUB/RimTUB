@@ -20,6 +20,9 @@ sections:
                   - {text: текст, req: true}
               description: Создать QR-код
 
+check_requirements: |
+    from PIL import Image
+
 requirements:
     Pillow:
         check: from PIL import Image; assert Image.__version__ == "13.0.0"

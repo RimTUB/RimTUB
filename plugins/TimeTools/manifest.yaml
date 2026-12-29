@@ -41,6 +41,10 @@ sections:
               description: Узнать время в городе
 
 
+check_requirements: |
+    import geopy
+    import pytimeparse2
+
 requirements:
     geopy:
         check: import geopy; assert geopy.__version__ == "2.4.1"

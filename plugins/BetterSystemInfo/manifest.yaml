@@ -18,6 +18,10 @@ sections:
               description: Показать базовую и расширенную информацию о системе
         features: ~
 
+check_requirements: |
+    import psutil
+    from PIL import Image
+
 requirements:
     psutil:
         check: import psutil

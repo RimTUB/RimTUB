@@ -22,6 +22,9 @@ sections:
                   - {text: Выражение (пример), req: Yes}
               description: Посчитать
 
+check_requirements: |
+    import pytimeparse2
+
 requirements:
     pytimeparse2:
         check: import pytimeparse2; assert pytimeparse2.__version__ == "1.7.1"

@@ -18,6 +18,9 @@ sections:
               arguments: []
               description: Информация про систему
 
+check_requirements: |
+    import psutil
+
 requirements:
     psutil:
         check: import psutil; assert psutil.__version__ == "7.0.0"
