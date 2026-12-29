@@ -1,8 +1,5 @@
 import asyncio
-import json
-import os
 from html import escape
-from pathlib import Path
 
 import aiohttp
 
@@ -22,21 +19,6 @@ DEEPL_HOSTS = {
 }
 GOOGLE_URL = "https://translate.googleapis.com/translate_a/single"
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
-
-
-def _read_local_config(path: Path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {}
-
-
-def _write_local_config(path: Path, config):
-    path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        pass
 
 
 def _language(value, source=False):
@@ -68,13 +50,13 @@ def _extract_text(msg, offset):
     return None
 
 
-def _deepl_settings(config_path: Path):
-    config = _read_local_config(config_path).get("deepl") or {}
+def _deepl_settings(config):
+    config = config.get("deepl") or {}
     return config.get("auth_key"), config.get("plan", "free")
 
 
-async def _deepl(session, text, target, source, config_path):
-    auth_key, plan = _deepl_settings(config_path)
+async def _deepl(session, text, target, source, config):
+    auth_key, plan = _deepl_settings(config)
     if not auth_key:
         raise RuntimeError("DeepL не настроен: используй .trset deepl <токен>")
     base_url = DEEPL_HOSTS.get(plan, DEEPL_HOSTS["free"])
@@ -89,7 +71,7 @@ async def _deepl(session, text, target, source, config_path):
     return translation.get("text"), translation.get("detected_source_language", source or "?")
 
 
-async def _google(session, text, target, source, config_path):
+async def _google(session, text, target, source, config):
     params = {"client": "gtx", "sl": source or "auto", "tl": target.lower(), "dt": "t", "q": text}
     async with session.get(GOOGLE_URL, params=params) as response:
         response.raise_for_status()
@@ -100,7 +82,7 @@ async def _google(session, text, target, source, config_path):
     return translated, payload[2] if len(payload) > 2 and payload[2] else (source or "?")
 
 
-async def _mymemory(session, text, target, source, config_path):
+async def _mymemory(session, text, target, source, config):
     source_code = source or "autodetect"
     params = {"q": text, "langpair": f"{source_code}|{target}"}
     async with session.get(MYMEMORY_URL, params=params) as response:
@@ -116,7 +98,7 @@ async def _mymemory(session, text, target, source, config_path):
 PROVIDERS = {"deepl": _deepl, "google": _google, "mymemory": _mymemory}
 
 
-async def _translate(session, text, target, source, config_path, provider=None):
+async def _translate(session, text, target, source, config, provider=None):
     names = [provider] if provider else ["deepl", "google", "mymemory"]
     errors = []
     for name in names:
@@ -125,7 +107,7 @@ async def _translate(session, text, target, source, config_path, provider=None):
             errors.append(f"{name}: неизвестный провайдер")
             continue
         try:
-            result, detected_source = await translator(session, text, target, source, config_path)
+            result, detected_source = await translator(session, text, target, source, config)
             if result:
                 return result, detected_source, name
         except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, KeyError) as error:
@@ -133,8 +115,8 @@ async def _translate(session, text, target, source, config_path, provider=None):
     raise RuntimeError("; ".join(errors) or "нет доступных провайдеров")
 
 
-async def _deepl_catalog(session, config_path):
-    auth_key, plan = _deepl_settings(config_path)
+async def _deepl_catalog(session, config):
+    auth_key, plan = _deepl_settings(config)
     if not auth_key:
         return DEEPL_FALLBACK_LANGUAGES
     base_url = DEEPL_HOSTS.get(plan, DEEPL_HOSTS["free"])
@@ -176,8 +158,8 @@ def _catalog_messages(title, catalog, limit=3800):
     ]
 
 
-def _provider_status(config_path):
-    auth_key, plan = _deepl_settings(config_path)
+def _provider_status(config):
+    auth_key, plan = _deepl_settings(config)
     return (
         f"DeepL: {'настроен (' + plan + ')' if auth_key else 'не настроен'}\n"
         "Google: доступен без токена\n"
@@ -186,8 +168,24 @@ def _provider_status(config_path):
 
 
 async def main(app: Client, mod: Module):
-    config_path = mod.path / ".translate-config.json"
     cmd = mod.cmd
+
+    legacy_settings = await mod.db.get("settings", {})
+    legacy_deepl = legacy_settings.get("deepl") if isinstance(legacy_settings, dict) else None
+    if isinstance(legacy_deepl, dict):
+        if legacy_deepl.get("auth_key") and not await mod.db.get("deepl_auth_key"):
+            await mod.db.set("deepl_auth_key", legacy_deepl["auth_key"])
+        if legacy_deepl.get("plan") and not await mod.db.get("deepl_plan"):
+            await mod.db.set("deepl_plan", legacy_deepl["plan"])
+        await mod.db.remove("settings")
+
+    async def get_settings():
+        return {
+            "deepl": {
+                "auth_key": await mod.db.get("deepl_auth_key"),
+                "plan": await mod.db.get("deepl_plan", "free"),
+            }
+        }
 
     async def run_translation(msg, source, target, text, provider=None):
         if not text:
@@ -201,9 +199,10 @@ async def main(app: Client, mod: Module):
         source = _language(source, source=True) if source else None
         await msg.edit(f"{emoji(5821116867309210830, '⏳')} Перевожу...")
         try:
+            config = await get_settings()
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
                 translated, detected_source, used_provider = await _translate(
-                    session, text, target, source, config_path, provider
+                    session, text, target, source, config, provider
                 )
             return await msg.edit(
                 f"{b(detected_source.upper())}:\n{bq(text, True)}\n"
@@ -235,21 +234,20 @@ async def main(app: Client, mod: Module):
         if len(parts) < 3 or parts[1].lower() not in {"deepl", "deepl-free", "deepl-pro"}:
             return await msg.edit(f"Используй {code(f'{Config.PREFIX}trset deepl <токен>')}")
         provider, token = parts[1].lower(), parts[2].strip()
-        config = _read_local_config(config_path)
-        config["deepl"] = {"auth_key": token, "plan": "pro" if provider == "deepl-pro" else "free"}
-        _write_local_config(config_path, config)
+        await mod.db.set("deepl_auth_key", token)
+        await mod.db.set("deepl_plan", "pro" if provider == "deepl-pro" else "free")
         await msg.edit("✅ Токен DeepL сохранён локально. Сам токен не показываю.")
 
     @cmd(["trdel", "trcleartoken"])
     async def _trdel(_, msg):
-        config = _read_local_config(config_path)
-        config.pop("deepl", None)
-        _write_local_config(config_path, config)
+        await mod.db.remove("deepl_auth_key")
+        await mod.db.remove("deepl_plan")
         await msg.edit("✅ Локальный токен DeepL удалён.")
 
     @cmd("trconfig")
     async def _trconfig(_, msg):
-        await msg.edit(f"<b>Настройки Translate</b>\n\n{_provider_status(config_path)}\n\nКонфиг: локальный файл модуля")
+        config = await get_settings()
+        await msg.edit(f"<b>Настройки Translate</b>\n\n{_provider_status(config)}\n\nХранилище: mod.db")
 
     @cmd("trlangs")
     async def _trlangs(_, msg):
@@ -258,12 +256,13 @@ async def main(app: Client, mod: Module):
         if provider not in {None, "deepl", "google", "mymemory"}:
             return await msg.edit("Провайдеры: <code>deepl</code>, <code>google</code>, <code>mymemory</code>")
         try:
+            config = await get_settings()
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-                catalogs = {"deepl": await _deepl_catalog(session, config_path)} if provider == "deepl" else {
+                catalogs = {"deepl": await _deepl_catalog(session, config)} if provider == "deepl" else {
                     "google": GOOGLE_LANGUAGES, "mymemory": MYMEMORY_LANGUAGES
                 } if provider else {
                     "google": GOOGLE_LANGUAGES, "mymemory": MYMEMORY_LANGUAGES,
-                    "deepl": await _deepl_catalog(session, config_path),
+                    "deepl": await _deepl_catalog(session, config),
                 }
             if provider is None:
                 summary = "\n".join(
@@ -280,8 +279,9 @@ async def main(app: Client, mod: Module):
 
     @cmd("trproviders")
     async def _trproviders(_, msg):
+        config = await get_settings()
         await msg.edit(
-            f"<b>Провайдеры перевода</b>\n\n{_provider_status(config_path)}\n\n"
+            f"<b>Провайдеры перевода</b>\n\n{_provider_status(config)}\n\n"
             f"Настроить DeepL: {code(f'{Config.PREFIX}trset deepl <токен>')}\n"
             f"Каталоги языков: {code(f'{Config.PREFIX}trlangs')}"
         )

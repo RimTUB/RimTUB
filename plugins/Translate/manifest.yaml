@@ -1,5 +1,5 @@
 module_name: Translate
-version: 2.0.0
+version: 2.0.1
 native_RimTUB_version: 2.4
 available_RimTUB_versions:
     - 2.4
