@@ -59,10 +59,20 @@ async def main(app: Client, mod: Module):
     @cmd(["py", "rpy"])
     async def python_exec(app, msg):
         async def _todo():
-            if len(msg.command) == 1 and msg.command[0] != "rpy":
+            command = msg.command or []
+            if not command:
+                text = msg.text or msg.caption or ""
+                command = text.split(maxsplit=1)
+                if command:
+                    command[0] = command[0].removeprefix(Config.PREFIX)
+
+            if not command:
+                return await msg.edit_text(b("Р’РІРµРґРё РєРѕРґ!"))
+
+            if len(command) == 1 and command[0] != "rpy":
                 return await msg.edit_text(b("Введи код!"))
 
-            if msg.command[0] == "rpy":
+            if command[0] == "rpy":
                 if not msg.reply_to_message:
                     return await msg.edit_text(b("Ответь на сообщение!"))
                 code = getattr(msg.quote, 'text', None) or msg.reply_to_message.text or msg.reply_to_message.caption
