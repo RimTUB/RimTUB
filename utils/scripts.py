@@ -529,12 +529,23 @@ def install_requirements_file(file_path):
 
 
 def check_requirements(check_code: str) -> bool:
-    """Run a module-provided dependency check without installing anything."""
+    """Run a dependency check in an isolated process.
+
+    Some checks import large optional packages. Running them in the main
+    process defeats lazy module imports because imported packages stay in
+    ``sys.modules`` for the lifetime of RimTUB.
+    """
     try:
-        exec(check_code, {})
-    except Exception:
+        result = subprocess.run(
+            [sys.executable, '-c', check_code],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
         return False
-    return True
+    return result.returncode == 0
 
 
 def read_yaml(file_path: str):

@@ -2,8 +2,6 @@ import time
 import asyncio
 from datetime import datetime
 
-from pytimeparse2 import parse
-
 from utils import *
 
 from zoneinfo import ZoneInfo
@@ -43,6 +41,8 @@ async def main(app: Client, mod: Module):
 
     @cmd(['timer'])
     async def _timer(app: Client, msg):
+        from pytimeparse2 import parse
+
         if len(msg.command) == 1:
             return await msg.edit(f"{emoji(5240241223632954241, '🚫')} Неверный ввод данных!")
         

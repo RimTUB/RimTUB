@@ -5,7 +5,6 @@ from pyrogram.raw.functions.messages.search_custom_emoji import SearchCustomEmoj
 from pyrogram.raw.base import EmojiList
 from pyrogram.errors.exceptions.bad_request_400 import MessageNotModified
 from utils import *
-from .schema import emojis
 import re
 
 
@@ -77,6 +76,8 @@ async def main(app: Client, mod: Module):
     
     @cmd('et')
     async def _et(_, msg):
+        from .schema import emojis
+
         if len(msg.text.split()) > 1:
             text = msg.text.split(maxsplit=1)[1]
 
