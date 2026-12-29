@@ -96,7 +96,9 @@ async def main(app: Client, mod: Module):
             client_id, api_key = get_args(msg).split()
             int(client_id)
         except:
-            return await msg.edit("Неверный ввод")
+            await msg.edit("Неверный ввод")
+            mod.logger.debug(msg.text, get_args(msg).split())
+            raise
     
         await mod.db.set('api_data', {'client_id': client_id, 'api_key': api_key})
         await msg.edit('Готово!')
