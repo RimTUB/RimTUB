@@ -106,6 +106,7 @@ async def main(app: Client, mod: Module):
     @cmd('gef')
     async def _gef(_, msg: M):
         try:
+            mod.logger.info('working')
             html = getattr(msg.text, 'html', None) or getattr(msg.caption, 'html', None) or ''
             if r := msg.reply_to_message:
                 html += getattr(getattr(msg.quote, 'text', None), 'html', None) or getattr(r.caption, 'html', None) or getattr(r.text, 'html', None) or ''
