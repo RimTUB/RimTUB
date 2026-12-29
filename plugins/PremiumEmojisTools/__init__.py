@@ -50,11 +50,11 @@ async def main(app: Client, mod: Module):
             html += getattr(getattr(msg.quote, 'text', None), 'html', None) or getattr(r.caption, 'html', None) or getattr(r.text, 'html', None) or ''
             
         bs = BeautifulSoup(html, 'lxml')
-        emjs = bs.find_all('emoji')
+        emjs = bs.find_all('tg-emoji')
         
         emojis = {}
         for emj in emjs:
-            emojis[str(emj)] = (emj.attrs['id'], emj.text)
+            emojis[str(emj)] = (emj.attrs['emoji-id'], emj.text)
         
         q1 = '"'
         q2 = "'"

@@ -101,7 +101,7 @@ async def main(app: Client, mod: Module):
                     pre(code, 'python') + "\n\n" + (
                         b(f"{emoji(5472164874886846699, '✨')} Вывод:\n", False) +
                         code_html(result) + '\n' if result.strip() != ''
-                        else b("{emoji(5465665476971471368>❌')} Вывода нет\n", False)
+                        else b(f"{emoji(5465665476971471368, '❌')} Вывода нет\n", False)
                     ) + "\n" +
                     b(f"{emoji(5298728804074666786, '⏱')} Выполнено за {round(stop_time - start_time, 5)}s.", False)
                 )

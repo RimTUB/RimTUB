@@ -27,15 +27,13 @@
 - [x] Calculator
 - [x] ChatTools
 - [x] CodeAutoFormatter
-- [x] CodeExecutor
 - [x] Emjwrite
-- [x] Googler
 - [x] ModuleHelper
 - [x] Notes
-- [x] PremiumEmojisTools
+- [ ] PremiumEmojisTools
 - [x] Prettier
-- [x] PythonRunner
-- [x] QrToolss
+- [ ] PythonRunner
+- [x] QrTools
 - [x] SystemInfo
 - [x] Terminal
 - [x] TimeTools
