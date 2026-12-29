@@ -10,8 +10,8 @@ import pyrogram
 import inspect
 
 
-from pyromod import patch_into, should_patch
-import pyromod
+from kurimod import patch_into, should_patch
+import kurimod
 
 @patch_into(pyrogram.handlers.callback_query_handler.CallbackQueryHandler)
 class NCallbackQueryHandler():
@@ -44,12 +44,13 @@ class NCallbackQueryHandler():
             await self.original_callback(query, *args)
 
 
-from pyromod.config import config
+from kurimod.config import config
 
 from utils.helplist import *
-from utils.scripts import get_root, install_requirements, read_yaml
-config.disable_startup_logs = True  # settings in this shit (pyromod) don't work
-from pyromod import Client
+from utils.scripts import check_requirements, get_root, install_requirements, install_requirements_file, read_yaml
+from utils.config import Config
+config.disable_startup_logs = True  # settings in this shit (kurimod) don't work
+from kurimod import Client
 
 from .misc import NCmd, helplist, clients
 from .exceptions import LoadError
@@ -122,17 +123,84 @@ class ModifyPyrogramClient(Client):
         self._module_groups = {}
         self._on_ready_funcs = []
         self._all_mods = []
+        self._stopping = False
         
         
     def __del__(self):
         for m in self._module_tasks.values():
             for task in m:
-                task.cancel()
+                if not task.done():
+                    task.cancel()
+
+    async def invoke(self, query, *args, **kwargs):
+        attempts = max(1, Config.NETWORK_RETRY_ATTEMPTS)
+        for attempt in range(attempts):
+            if self._stopping:
+                raise asyncio.CancelledError
+            try:
+                return await super().invoke(query, *args, **kwargs)
+            except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+                if self._stopping:
+                    raise asyncio.CancelledError from error
+                if attempt + 1 >= attempts:
+                    self.logger.warning(
+                        "Network request failed after %s attempts: %s",
+                        attempts,
+                        error,
+                    )
+                    raise
+                delay = Config.NETWORK_RETRY_BACKOFF * (2 ** attempt)
+                self.logger.warning(
+                    "Network request timed out; retry %s/%s in %.1f s",
+                    attempt + 1,
+                    attempts - 1,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+
+    async def recover_gaps(self):
+        try:
+            return await super().recover_gaps()
+        except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+            if self._stopping:
+                raise asyncio.CancelledError from error
+            self.logger.warning("Update recovery skipped after network failure: %s", error)
+            return 0, 0
+
+    async def handle_updates(self, updates):
+        if self._stopping:
+            return
+        try:
+            await super().handle_updates(updates)
+        except (asyncio.TimeoutError, TimeoutError, OSError, ConnectionError) as error:
+            if not self._stopping:
+                self.logger.warning("Update synchronization skipped: %s", error)
     
     async def stop(self):
-        self.__del__()
-        await super().stop()
-        
+        if self._stopping:
+            return
+        self._stopping = True
+
+        for groups in self._module_groups.values():
+            for group in groups:
+                self.dispatcher.groups.pop(group, None)
+
+        tasks = [
+            task
+            for module_tasks in self._module_tasks.values()
+            for task in module_tasks
+            if not task.done()
+        ]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        try:
+            await super().stop()
+        except ConnectionError:
+            self.logger.debug("Client session was already stopped")
+
         for mod in self._all_mods:
             await mod.db.teardown()
     
@@ -142,7 +210,7 @@ class ModifyPyrogramClient(Client):
 
         :return: None
         """
-        [_ async for _ in self.get_dialogs()]
+        [_ async for _ in self.get_dialogs(limit=Config.DIALOGS_LIMIT)]
 
     async def start(self, *args, **kwargs):
         """
@@ -239,12 +307,27 @@ class ModifyPyrogramClient(Client):
             self.logger.error(f"{Path('plugins', module_name, 'manifest.yaml')} Not found! Skipping...")
             return
 
-        if manifest.get('requirements'):
-            install_requirements(manifest.get('requirements') or [])
+        module_path = Path(get_root(), 'plugins', module_name)
+        requirements_file = module_path / 'requirements.txt'
+        if requirements_file.is_file():
+            check_code = manifest.get('check_requirements')
+            if check_code and check_requirements(check_code):
+                self.logger.debug('Module requirements are already satisfied: %s', module_name)
+            else:
+                if check_code:
+                    self.logger.debug('Module requirements check failed: %s', module_name)
+                install_requirements_file(requirements_file)
+        elif manifest.get('requirements'):
+            self.logger.warning(
+                'Module %s uses the legacy manifest requirements format; '
+                'add requirements.txt because manifest requirements are deprecated.',
+                module_name,
+            )
+            install_requirements(manifest.get('requirements') or {})
 
         try:
             if restart:
-                await self.stop_module(module_name, unload_help=unload_help, delete_from_sys_modules=False)
+                await self.stop_module(module_name, unload_help=unload_help, delete_from_sys_modules=True)
                 if module_name in self._module_groups:
                     for group in self._module_groups[module_name]:
                         for row in self._on_ready_funcs.copy():
@@ -319,12 +402,15 @@ class ModifyPyrogramClient(Client):
             return
         self.logger.debug(f"Stopping module {module_name}")
         if delete_from_sys_modules:
-            try: 
-                del sys.modules['plugins.' + module_name]
-            except: 
-                pass
-            else: 
-                self.logger.debug(f"Unloaded {module_name} from memory")
+            module_prefix = f'plugins.{module_name}'
+            unloaded = [
+                name for name in sys.modules
+                if name == module_prefix or name.startswith(f'{module_prefix}.')
+            ]
+            for name in unloaded:
+                del sys.modules[name]
+            if unloaded:
+                self.logger.debug(f"Unloaded {module_name} and {len(unloaded) - 1} submodule(s) from memory")
     
         for task in self._module_tasks.get(module_name, []).copy():
             try: 
@@ -339,6 +425,12 @@ class ModifyPyrogramClient(Client):
             for handler in self.dispatcher.groups.get(group, []):
                 self.remove_handler(handler, group)
                 self.logger.debug(f"Handler {handler} (module {module_name}, group {group}) removed")
+        module_groups = self._module_groups.pop(module_name, [])
+        self._on_ready_funcs = [
+            row for row in self._on_ready_funcs
+            if row[0] not in module_groups
+        ]
+        self._all_mods = [mod for mod in self._all_mods if mod.name != module_name]
         if unload_help:
             try: 
                 del helplist.modules[module_name]
@@ -401,6 +493,10 @@ class ModifyPyrogramClient(Client):
         ev = asyncio.get_event_loop()
         task = ev.create_task(__wrapper(coro, self.logger))
         self._module_tasks[module_name].append(task)
+        task.add_done_callback(
+            lambda completed: self._module_tasks.get(module_name, []).remove(completed)
+            if completed in self._module_tasks.get(module_name, []) else None
+        )
         self.logger.debug(f'Task {task} was created (module {repr(module_name)})')
         return task
 

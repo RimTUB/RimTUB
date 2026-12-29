@@ -1,27 +1,74 @@
-from gzip import compress
-from requests import post
+import asyncio
 
-__all__ = ['paste']
+import requests
 
 
-async def paste(code: str, lang: str = 'python'):
+__all__ = ["paste"]
+
+PASTE_URL = "https://paste.rimmirk.dev"
+UPLOAD_URL = f"{PASTE_URL}/upload"
+
+
+def _extract_paste_id(data):
+    """Extract the paste ID or URL from the upload response."""
+    if isinstance(data, str):
+        return data.strip() or None
+
+    if isinstance(data, dict):
+        for key in ("paste_id", "id", "key", "paste"):
+            value = data.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+
+        for key in ("url", "link"):
+            value = data.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip().rstrip("/").rsplit("/", 1)[-1]
+
+    return None
+
+
+def _upload(code, lang):
+    extension = (lang or "txt").strip().lower().lstrip(".") or "txt"
+
+    response = requests.post(
+        UPLOAD_URL,
+        data={
+            "content": code,
+            "ext": extension,
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+
+    try:
+        result = response.json()
+    except ValueError:
+        result = response.text.strip()
+
+    paste_id = _extract_paste_id(result)
+    if not paste_id:
+        raise ValueError(f"Unexpected Paste API response: {result!r}")
+
+    if paste_id.startswith(("http://", "https://")):
+        return paste_id
+
+    return f"{PASTE_URL}/{paste_id}"
+
+
+async def paste(code: str, lang: str = "python") -> str:
     """
-    Загружает код на сервер pastes.dev и возвращает ссылку на размещение.
+    Upload text or code to paste.rimmirk.dev.
 
-    :param str code: Код, который необходимо разместить.
-    :param str lang: Язык программирования кода, defaults to 'python'.
-    :return str: Ссылка на размещенный код на pastes.dev.
+    Args:
+        code: Text or source code to upload.
+        lang: File extension, for example: python, py, txt, md, json.
+
+    Returns:
+        Public paste URL, or an error message.
     """
     try:
-        headers = {
-            'Content-Type': f'text/{lang}',
-            'Content-Encoding': 'gzip',
-        }
-
-        gzip_data = compress(code.encode('utf-8'))
-
-        response = post('https://bytebin.lucko.me/post', data=gzip_data, headers=headers)
-        
-        return 'https://pastes.dev/{}'.format(response.json()['key'])
+        # requests is synchronous, so run it in a worker thread.
+        return await asyncio.to_thread(_upload, code, lang)
     except Exception as e:
         return f"Pasting failed: {e}"

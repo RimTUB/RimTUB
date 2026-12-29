@@ -1,8 +1,6 @@
 from pyrogram import types
 from utils import *
-from PIL import Image
 from io import BytesIO
-import aiohttp
 
 async def main(app: Client, mod: Module):
 
@@ -11,6 +9,9 @@ async def main(app: Client, mod: Module):
 
     @cmd(['makeqr'])
     async def makeqr(app_, msg: types.Message):
+        import aiohttp
+        from PIL import Image
+
         await msg.edit(b("Uploading..."))
         try:
             _, text = msg.text.split(maxsplit=1)
@@ -44,6 +45,9 @@ async def main(app: Client, mod: Module):
 
     @cmd(['readqr'])
     async def readqr(_, msg: types.Message):
+        import aiohttp
+        from PIL import Image
+
         await msg.edit("В разработке...")
         return
 

@@ -2,13 +2,9 @@ import time
 import asyncio
 from datetime import datetime
 
-from pytimeparse2 import parse
-
 from utils import *
 
-import requests
 from zoneinfo import ZoneInfo
-from geopy.geocoders import Nominatim
 
 
 async def worker(app, mod):
@@ -45,6 +41,8 @@ async def main(app: Client, mod: Module):
 
     @cmd(['timer'])
     async def _timer(app: Client, msg):
+        from pytimeparse2 import parse
+
         if len(msg.command) == 1:
             return await msg.edit(f"{emoji(5240241223632954241, '🚫')} Неверный ввод данных!")
         
@@ -105,10 +103,13 @@ async def main(app: Client, mod: Module):
 
     @cmd(['gettime'])
     async def _gettime(app, msg):
+        import requests
+        from geopy.geocoders import Nominatim
+
         if len(msg.command) == 1:
             return await msg.edit(f"{emoji(5240241223632954241, '🚫')} Неверный ввод данных!")
 
-        await msg.edit("{emoji(5231012545799666522, '🔍')} Ищу Ваш город...")
+        await msg.edit(f"{emoji(5231012545799666522, '🔍')} Ищу Ваш город...")
 
         town = msg.text.split(maxsplit=1)[1]
 

@@ -2,6 +2,8 @@ module_name: SystemInfo
 version: 1.1.0
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
     - 2.2
     - 2.2.1
     - dev-2.2.1
@@ -15,6 +17,9 @@ sections:
             - names: [sinfo]
               arguments: []
               description: Информация про систему
+
+check_requirements: |
+    import psutil
 
 requirements:
     psutil:

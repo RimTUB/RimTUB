@@ -3,8 +3,11 @@ from pathlib import Path
 import shutil
 import aiohttp
 import asyncio
+import ctypes
+import gc
 import json
 import os
+import sys
 from utils.exceptions import ModuleError
 from utils.scripts import try_
 
@@ -87,7 +90,17 @@ async def check_conversion_status(session, creative_id, media_id, loading):
 async def download_gif(session, download_url, save_path):
     async with session.get(download_url) as response:
         with open(save_path, 'wb') as f:
-            f.write(await response.read())
+            async for chunk in response.content.iter_chunked(64 * 1024):
+                f.write(chunk)
+
+
+def _release_memory():
+    gc.collect()
+    if sys.platform.startswith('linux'):
+        try:
+            ctypes.CDLL(None).malloc_trim(0)
+        except (AttributeError, OSError):
+            pass
 
 async def process_tgs_file(
     tgs_path, json_path, out_gif_path,
@@ -113,9 +126,11 @@ async def process_tgs_file(
                 await download_gif(session, download_url, out_gif_path)
 
 
-from PIL import Image, ImageSequence
-
 def crop_gif_to_square(gif_path, out_path):
+    from PIL import Image, ImageSequence
+    import imageio.v2 as imageio
+    import numpy as np
+
     img = Image.open(gif_path)
 
     w, h = img.size
@@ -126,18 +141,32 @@ def crop_gif_to_square(gif_path, out_path):
     right = left + side
     bottom = top + side
 
-    frames = []
-    durations = []
-    disposals = []
-
-    for frame in ImageSequence.Iterator(img):
-        cropped_frame = frame.crop((left, top, right, bottom)).convert("RGBA")
-        frames.append(cropped_frame)
-        durations.append(frame.info.get("duration", 100))
-        disposals.append(frame.info.get("disposal", 2)) 
-
-
-    frames[0].save(out_path, save_all=True, append_images=frames[1:], loop=0, duration=durations, disposal=2)
+    writer = imageio.get_writer(out_path, mode="I", loop=0)
+    try:
+        for frame in ImageSequence.Iterator(img):
+            duration = frame.info.get("duration", 100)
+            cropped = frame.crop((left, top, right, bottom)).convert("RGBA")
+            frame_data = None
+            try:
+                frame_data = np.asarray(cropped)
+                writer.append_data(
+                    frame_data,
+                    meta={"duration": max(duration, 1) / 1000},
+                )
+            finally:
+                if frame_data is not None:
+                    del frame_data
+                cropped.close()
+    finally:
+        writer.close()
+        img.close()
+        if 'frame' in locals():
+            del frame
+        if 'cropped' in locals():
+            del cropped
+        del writer
+        del img
+        _release_memory()
 
     return out_path
 
@@ -149,13 +178,14 @@ async def convert(path, out_path, loading, api_data):
     watermarked_path = path.with_stem(path.stem + "_watermarked").with_suffix(".gif")
     json_path = path.with_suffix(".json")
     
-    await process_tgs_file(path, json_path, watermarked_path, 512*2, 512, 3, 30, update_delay=3, loading=loading, api_data=api_data)
- 
-    crop_gif_to_square(watermarked_path, out_path)
-    
-    try_(os.remove(path))
-    try_(os.remove(watermarked_path))
-    try_(os.remove(json_path))
+    try:
+        await process_tgs_file(path, json_path, watermarked_path, 512*2, 512, 3, 30, update_delay=3, loading=loading, api_data=api_data)
+        crop_gif_to_square(watermarked_path, out_path)
+    finally:
+        try_(os.remove(path))
+        try_(os.remove(watermarked_path))
+        try_(os.remove(json_path))
+        _release_memory()
     
     return out_path
     

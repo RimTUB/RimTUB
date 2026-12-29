@@ -1,0 +1,2 @@
+# DeepL credentials are stored in this module-local file and must never be packed.
+.translate-config.json

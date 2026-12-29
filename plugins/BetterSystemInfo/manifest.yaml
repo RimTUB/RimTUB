@@ -1,0 +1,31 @@
+module_name: BetterSystemInfo
+version: 1.0.5
+native_RimTUB_version: 2.4
+available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
+online_check_RimTUB_versions: Off
+
+description: Расширенная системная информация с базовыми показателями SystemInfo
+author: "built-in (@RimMirK)"
+
+sections:
+    _:
+        description: Информация о системе, окружении и процессе RimTUB
+        commands:
+            - names: [bsinfo]
+              arguments: []
+              description: Показать базовую и расширенную информацию о системе
+        features: ~
+
+check_requirements: |
+    import psutil
+    from PIL import Image
+
+requirements:
+    psutil:
+        check: import psutil
+        install: psutil
+    Pillow:
+        check: from PIL import Image; assert Image.__version__ == "13.0.0"
+        install: Pillow==13.0.0

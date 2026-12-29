@@ -47,72 +47,72 @@ Conf = Config()
 from pyrogram.methods.utilities.start import log
 
 
-async def handler_worker(self, lock):
-    while True:
-        packet = await self.updates_queue.get()
+# async def handler_worker(self, lock):
+#     while True:
+#         packet = await self.updates_queue.get()
 
-        if packet is None:
-            break
+#         if packet is None:
+#             break
 
-        try:
-            update, users, chats = packet
-            parser = self.update_parsers.get(type(update), None)
+#         try:
+#             update, users, chats = packet
+#             parser = self.update_parsers.get(type(update), None)
 
-            parsed_update, handler_type = (
-                await parser(update, users, chats)
-                if parser is not None
-                else (None, type(None))
-            )
+#             parsed_update, handler_type = (
+#                 await parser(update, users, chats)
+#                 if parser is not None
+#                 else (None, type(None))
+#             )
 
-            async with lock:
-                for group in self.groups.values():
-                    for handler in group:
-                        args = None
+#             async with lock:
+#                 for group in self.groups.values():
+#                     for handler in group:
+#                         args = None
 
-                        if isinstance(handler, handler_type):
-                            try:
-                                if await handler.check(self.client, parsed_update):
-                                    args = (parsed_update,)
-                            except Exception as e:
-                                log.exception(e)
-                                continue
+#                         if isinstance(handler, handler_type):
+#                             try:
+#                                 if await handler.check(self.client, parsed_update):
+#                                     args = (parsed_update,)
+#                             except Exception as e:
+#                                 log.exception(e)
+#                                 continue
 
-                        elif isinstance(handler, RawUpdateHandler):
-                            try:
-                                if await handler.check(self.client, update):
-                                    args = (update, users, chats)
-                            except Exception as e:
-                                log.exception(e)
-                                continue
+#                         elif isinstance(handler, RawUpdateHandler):
+#                             try:
+#                                 if await handler.check(self.client, update):
+#                                     args = (update, users, chats)
+#                             except Exception as e:
+#                                 log.exception(e)
+#                                 continue
 
-                        if args is None:
-                            continue
+#                         if args is None:
+#                             continue
 
-                        try:
-                            if inspect.iscoroutinefunction(handler.callback):
-                                if isinstance(handler, CallbackQueryHandler): # fix callback
-                                    await handler.callback(*args)
-                                else:
-                                    await handler.callback(self.client, *args)
-                            else:
-                                await self.client.loop.run_in_executor(
-                                    self.client.executor,
-                                    handler.callback,
-                                    self.client,
-                                    *args
-                                )
-                        except pyrogram.StopPropagation:
-                            raise
-                        except pyrogram.ContinuePropagation:
-                            continue
-                        except Exception as e:
-                            log.exception(e)
+#                         try:
+#                             if inspect.iscoroutinefunction(handler.callback):
+#                                 if isinstance(handler, CallbackQueryHandler): # fix callback
+#                                     await handler.callback(*args)
+#                                 else:
+#                                     await handler.callback(self.client, *args)
+#                             else:
+#                                 await self.client.loop.run_in_executor(
+#                                     self.client.executor,
+#                                     handler.callback,
+#                                     self.client,
+#                                     *args
+#                                 )
+#                         except pyrogram.StopPropagation:
+#                             raise
+#                         except pyrogram.ContinuePropagation:
+#                             continue
+#                         except Exception as e:
+#                             log.exception(e)
 
-                        break
-        except pyrogram.StopPropagation:
-            pass
-        except Exception as e:
-            log.exception(e)
+#                         break
+#         except pyrogram.StopPropagation:
+#             pass
+#         except Exception as e:
+#             log.exception(e)
 
 async def start():
     
@@ -140,10 +140,13 @@ async def start():
         hide_password=True,
         parse_mode=ParseMode.HTML,
         sleep_threshold=30,
+        workers=Config.CLIENT_WORKERS,
+        max_message_cache_size=100,
+        max_topic_cache_size=50,
         link_preview_options=LinkPreviewOptions(is_disabled=Conf.DISABLE_DEFAULT_LINK_PREVIEW)
     )
     bot.logger = bot_logger
-    bot.dispatcher.handler_worker = lambda lock: handler_worker(bot.dispatcher, lock)
+    # bot.dispatcher.handler_worker = lambda lock: handler_worker(bot.dispatcher, lock)
     await bot.start()
     for i, PHONE in enumerate(Conf.PHONES):
         account_logger = logging.getLogger(f'RimTUB [{i}]')
@@ -167,10 +170,9 @@ async def start():
             hide_password=True,
             parse_mode=ParseMode.HTML,
             sleep_threshold=30,
-            # max_message_cache_size = 10,
-            # max_topic_cache_size = 10,
-            # fetch_topics = False,
-            # fetch_stories = False,
+            workers=Config.CLIENT_WORKERS,
+            max_message_cache_size=100,
+            max_topic_cache_size=50,
             num=i,
             logger=account_logger,
             bot=bot
@@ -193,7 +195,7 @@ async def start():
             
 
     ev = asyncio.get_event_loop()
-    ev.create_task(storage_cleaner())
+    storage_task = ev.create_task(storage_cleaner())
 
     for client in clients:
         await client._start_on_readys()
@@ -224,12 +226,22 @@ async def start():
     logger.info("\n\n- RimTUB Запущен и готов к работе! -\n")
 
 
-    await idle()
+    try:
+        await idle()
+    finally:
+        logger.info("Выключаюсь... Это может занять некоторое время")
 
-    logger.info("Выключаюсь... Это может занять некоторое время")
+        storage_task.cancel()
+        await asyncio.gather(storage_task, return_exceptions=True)
 
-    for cl in clients:
-        await cl.stop()
+        for cl in reversed(clients):
+            await cl.stop()
+        clients.clear()
+
+        try:
+            await bot.stop()
+        except ConnectionError:
+            logger.debug("Bot session was already stopped")
 
 
 if __name__ == '__main__':

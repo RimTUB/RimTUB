@@ -10,7 +10,7 @@
 
 ![UserBot for Telegram](https://img.shields.io/badge/UserBot%20for%20-Telegram-blue)
 ![Works on Windows, Linux, macOS, MavisHost](https://img.shields.io/badge/Works%20on%20-%20Windows%2C%20Linux%2C%20macOS%2C%20MavisHost-green)
-![Python](https://img.shields.io/badge/python-3.11-blue)
+![Python](https://img.shields.io/badge/python-3.14-blue)
 ![License](https://img.shields.io/badge/license-GPLv3-green)
 ![Status](https://img.shields.io/badge/status-Active-brightgreen)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/RimTUB/RimTUB/total?color=magenta)
@@ -114,7 +114,7 @@ Here you can:
 ### 🔹 Step 4. Install Python
 1. Go to [python.org](https://www.python.org/).  
 2. Hover over "Downloads" and select **Windows**.  
-3. Click **"Download Python 3.11.9"**. 
+3. Click **"Download Python 3.14"**. 
 4. When the installer downloads — **MAKE SURE to check "Add Python to PATH"**, then click **"Install Now"**.  
 5. Wait for the installation to complete and close the window.
 
@@ -233,7 +233,7 @@ You'll only need to do this once
 2. Enter the following command to update packages and install dependencies:
    ```sh
    sudo apt update
-   sudo apt install git python3.11 python3.11-venv -y
+   sudo apt install git python3.14 python3.14-venv -y
    ```
 
 ---
@@ -279,7 +279,7 @@ You'll only need to do this once
 ### 🔹 Step 5. Create and activate a virtual environment
 1. Enter the command to create a virtual environment:
    ```sh
-   python3.11 -m venv .venv
+   python3.14 -m venv .venv
    ```
 2. Activate the virtual environment:
    ```sh
@@ -324,9 +324,9 @@ You'll only need to do this once
    ```
    Follow the instructions in the terminal to complete the installation.
    
-3. Install Python 3.11 and Git through Homebrew:
+3. Install Python 3.14 and Git through Homebrew:
    ```sh
-   brew install git python@3.11
+   brew install git python@3.14
    ```
 
 ---
@@ -371,7 +371,7 @@ You'll only need to do this once
 ### 🔹 Step 5. Create and activate a virtual environment
 1. Enter the command to create a virtual environment:
    ```sh
-   python3.11 -m venv .venv
+   python3.14 -m venv .venv
    ```
 2. Activate the virtual environment:
    ```sh
@@ -428,23 +428,23 @@ libgdbm-dev libdb5.3-dev libbz2-dev libexpat1-dev liblzma-dev \
 tk-dev uuid-dev libffi-dev
 
 cd /tmp
-wget https://www.python.org/ftp/python/3.11.9/Python-3.11.9.tgz
-tar -xvf Python-3.11.9.tgz
-cd Python-3.11.9
+wget https://www.python.org/ftp/python/3.14.0/Python-3.14.0.tgz
+tar -xvf Python-3.14.0.tgz
+cd Python-3.14.0
 
 ./configure --enable-optimizations
 make -j$(nproc)
 sudo make altinstall
 
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/python
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/python3
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/py
-sudo ln -sf /usr/local/bin/python3.11 /usr/bin/py3
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/python
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/python3
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/py
+sudo ln -sf /usr/local/bin/python3.14 /usr/bin/py3
 
 py -m ensurepip
 
-sudo ln -sf /usr/local/bin/pip3.11 /usr/bin/pip
-sudo ln -sf /usr/local/bin/pip3.11 /usr/bin/pip3
+sudo ln -sf /usr/local/bin/pip3.14 /usr/bin/pip
+sudo ln -sf /usr/local/bin/pip3.14 /usr/bin/pip3
 
 cd ..
 cd ..

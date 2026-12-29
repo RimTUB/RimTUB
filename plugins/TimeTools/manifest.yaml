@@ -2,6 +2,8 @@ module_name: TimeTools
 version: 1.0.1
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
     - 2.2
     - 2.2.1
     - dev-2.2.1
@@ -39,14 +41,15 @@ sections:
               description: Узнать время в городе
 
 
+check_requirements: |
+    import geopy
+    import pytimeparse2
+
 requirements:
     geopy:
         check: import geopy; assert geopy.__version__ == "2.4.1"
         install: geopy==2.4.1
-    pytimeparse:
+    pytimeparse2:
         check: import pytimeparse2; assert pytimeparse2.__version__ == "1.7.1"
-        install: pytimeparse==1.1.8
-    requests:
-        check: import requests; assert requests.__version__ == "2.28.1"
-        install: requests==2.28.1
+        install: pytimeparse2==1.7.1
 

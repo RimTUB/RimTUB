@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import logging
 import re
+import sys
 import tarfile
 from pathlib import Path
 
@@ -24,6 +25,16 @@ last_run_file = logs_dir / 'last_run.log'
 formatter = logging.Formatter('%(asctime)s %(name)s %(levelname)s: %(message)s', datefmt='%d-%m-%Y %H:%M:%S')
 
 logger = logging.getLogger('RimTUB')
+
+
+def _configure_stdio_encoding():
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+_configure_stdio_encoding()
 
 def get_daily_log_handler():
     today = datetime.now().strftime('%d-%m-%Y')

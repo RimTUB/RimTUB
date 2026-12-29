@@ -17,8 +17,8 @@ import os
 from logging import Logger
 
 
-from pyromod.config import config
-config.disable_startup_logs = True  # settings in this shit (pyromod) does't work
+from kurimod.config import config
+config.disable_startup_logs = True  # settings in this shit (kurimod) does't work
 
 from utils.helplist import *
 from utils.scripts import get_root
@@ -203,17 +203,69 @@ class Module(SingletonByAttribute):
         return buttons
 
 
-    async def send_buttons(self, chat_id, text, buttons: Buttons, input_text_message_content_params: dict = None, **kwargs):
+    async def send_buttons(
+        self,
+        chat_id,
+        text,
+        buttons: Buttons,
+        input_text_message_content_params: dict = None,
+        photo=None,
+        caption=None,
+        **kwargs,
+    ):
         id = f"{time.time()}+{generate_random_identifier()}"
 
         if not getattr(buttons, '_prepared', False):
             buttons = await self.prepare_buttons(buttons)
 
-        _objects[id] = dict(text=text, buttons=buttons, input_text_message_content_params=input_text_message_content_params or {})
+        upload_message = None
+        photo_file_id = photo if isinstance(photo, str) else None
+
+        if photo is not None and photo_file_id is None:
+            upload_error = None
+            upload_chats = [self.client.me.id, chat_id]
+            checked_chats = set()
+
+            for upload_chat_id in upload_chats:
+                if upload_chat_id in checked_chats:
+                    continue
+                checked_chats.add(upload_chat_id)
+                try:
+                    if hasattr(photo, 'seek'):
+                        photo.seek(0)
+                    upload_message = await self.client.bot.send_photo(upload_chat_id, photo)
+                    photo_file_id = upload_message.photo.file_id
+                    break
+                except Exception as error:
+                    upload_error = error
+                    self.logger.debug(
+                        '[Buttons] Can\'t upload inline photo to %s',
+                        upload_chat_id,
+                        exc_info=True,
+                    )
+
+            if not photo_file_id:
+                raise RuntimeError('Не удалось загрузить фото для inline-сообщения') from upload_error
+
+        _objects[id] = dict(
+            _created_at=time.monotonic(),
+            text=text,
+            buttons=buttons,
+            photo_file_id=photo_file_id,
+            caption=caption if caption is not None else text,
+            input_text_message_content_params=input_text_message_content_params or {},
+        )
 
 
         results = await self.client.get_inline_bot_results(self.client.bot_username, f"iqm:{id}")
         sent_message = await self.client.send_inline_bot_result(chat_id, results.query_id, results.results[0].id, **kwargs)
+        _objects.pop(id, None)
+
+        if upload_message is not None:
+            try:
+                await self.client.bot.delete_messages(upload_message.chat.id, upload_message.id)
+            except Exception:
+                self.logger.debug('[Buttons] Can\'t remove temporary inline photo', exc_info=True)
         
         for row in buttons.inline_keyboard:
             for button in row:
@@ -234,6 +286,8 @@ class Module(SingletonByAttribute):
                     
                 except:
                     self.logger.warning('[Buttons] Can\'t update extra_data with message object', exc_info=True)
+
+        return sent_message
                     
 
 

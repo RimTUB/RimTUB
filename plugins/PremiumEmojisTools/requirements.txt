@@ -1,0 +1,4 @@
+beautifulsoup4>=4.13.3,<5
+lxml>=6.2.1,<7
+imageio>=2.25,<3
+lottie>=0.7.1,<1

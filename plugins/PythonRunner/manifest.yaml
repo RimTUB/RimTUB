@@ -1,7 +1,9 @@
 module_name: PythonRunner
-version: 1.2.1
+version: 2.0.1
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
     - 2.2
     - 2.2.1
     - dev-2.2.1

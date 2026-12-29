@@ -12,6 +12,7 @@ import subprocess
 import pickle
 import json
 import os
+import shutil
 
 
 __all__ = [
@@ -439,6 +440,35 @@ def find_directory(
     return default
 
 
+def _free_space(path=None):
+    return shutil.disk_usage(path or Path.cwd()).free
+
+
+def _purge_pip_cache(logger):
+    result = subprocess.run(
+        [sys.executable, "-m", "pip", "cache", "purge"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        logger.debug("pip cache purged")
+    else:
+        logger.warning("Can't purge pip cache: %s", result.stderr.strip() or result.stdout.strip())
+
+
+def _ensure_install_space(logger, requirement):
+    free = _free_space()
+    if free < Config.MIN_INSTALL_FREE_BYTES:
+        logger.warning("Low disk space before installing %s: %d bytes free", requirement, free)
+        _purge_pip_cache(logger)
+        free = _free_space()
+    if free < Config.MIN_INSTALL_FREE_BYTES:
+        logger.error("Not enough disk space to install %s: %d bytes free", requirement, free)
+        return False
+    return True
+
+
 def install_requirements(requirements: dict):
     logger = logging.getLogger('RimTUB')
     try:
@@ -448,11 +478,19 @@ def install_requirements(requirements: dict):
             except (ImportError, AssertionError):
                 logger.debug('Requirement not found')
                 logger.debug(f"installing {req['install']}...")
+                if not _ensure_install_space(logger, req['install']):
+                    continue
                 try:
                     subprocess.check_call([sys.executable, "-m", "pip", "install", req['install'], *req.get('params', [])])
-                except:
+                except Exception:
                     logger.error(f"Can\'t install {req['install']}(", exc_info=True)
-                logger.debug(f"done!")
+                    continue
+                try:
+                    exec(req['check'])
+                except Exception:
+                    logger.error(f"Requirement still unavailable after installing {req['install']}", exc_info=True)
+                else:
+                    logger.debug(f"installed {req['install']}")
             except:
                 logger.error("Can\'t install requirements, invalid check code")
             else:
@@ -461,6 +499,53 @@ def install_requirements(requirements: dict):
         logger.error(f'Can\'t install requirements, key `{key}` not found in requirement')
     except TypeError:
         logger.error("Can\'t install requirements, invalid type", exc_info=True)
+
+
+def install_requirements_file(file_path):
+    """Install a module's standard requirements.txt file."""
+    logger = logging.getLogger('RimTUB')
+    file_path = Path(file_path)
+    if not file_path.is_file():
+        return
+
+    logger.debug("Installing module requirements from %s", file_path)
+    if not _ensure_install_space(logger, str(file_path)):
+        return
+
+    try:
+        subprocess.check_call([
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "-r",
+            str(file_path),
+        ])
+    except Exception:
+        logger.error("Can't install requirements from %s", file_path, exc_info=True)
+    else:
+        logger.debug("Module requirements are ready: %s", file_path)
+
+
+def check_requirements(check_code: str) -> bool:
+    """Run a dependency check in an isolated process.
+
+    Some checks import large optional packages. Running them in the main
+    process defeats lazy module imports because imported packages stay in
+    ``sys.modules`` for the lifetime of RimTUB.
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, '-c', check_code],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
 
 
 def read_yaml(file_path: str):

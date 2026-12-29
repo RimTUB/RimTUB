@@ -5,6 +5,8 @@ module_name: Buttons
 version: 2.2-1.0.0-1
 native_RimTUB_version: 2.2 # оригинальная версия RimTUB на которую писался модуль
 available_RimTUB_versions: # версии RimTUB на которых работает модуль
+    - 2.4
+    - dev-2.4
     - 2.2
     - dev-2.2
 online_check_RimTUB_versions: Off # чекать ли онлайн доступные версии ЮБ (в разработке)

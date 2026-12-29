@@ -2,6 +2,8 @@ module_name: PremiumEmojisTools
 version: 1.0.0
 native_RimTUB_version: 2.2
 available_RimTUB_versions:
+    - 2.4
+    - dev-2.4
     - 2.2
     - dev-2.2
     - 2.2.1
@@ -14,6 +16,15 @@ author: built-in (@RimMirK)
 sections:
     _:
         commands:
+            - names: [fms]
+              description: Найти идентификаторы премиум-эмодзи в сообщении
+
+            - names: [emj, emjs]
+              description: Показать HTML и Python-представление премиум-эмодзи
+
+            - names: [et]
+              description: Заменить текстовые эмодзи на премиум-эмодзи
+
             - names: [set_gef_api_data]
               description: Установить апи данные (https://html5animationtogif.com/apikey_detail)
               arguments:
@@ -25,13 +36,19 @@ sections:
             
               
 
+check_requirements: |
+    import bs4
+    import lxml
+    import imageio
+    import lottie
+
 requirements:
     beautifulsoup4:
         check: import bs4; assert bs4.__version__ == "4.13.3"
         install: beautifulsoup4==4.13.3
     lxml:
-        check: import lxml; assert lxml.__version__ == "5.3.1"
-        install: lxml==5.3.1
+        check: import lxml; assert lxml.__version__ == "6.2.1"
+        install: lxml==6.2.1
     imageio:
         check: import imageio; assert imageio.__version__ == "2.25.0"
         install: imageio==2.25.0
