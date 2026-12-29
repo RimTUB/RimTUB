@@ -176,7 +176,7 @@ async def main(app: Client, mod: Module):
                             pass
                     
                     gef_logger.debug('starting conversion')
-                    await convert(file_path, out_path, loading=loading)
+                    await convert(file_path, out_path, loading=loading, api_data=api_data)
                     gef_logger.debug('conversion finished exists=%s', out_path.exists())
                     gef_logger.debug('sending converted animation')
                     am = await lm.reply_animation(out_path, caption=emoji)
