@@ -397,6 +397,12 @@ async def main(app: Client, mod: Module):
             "",
             f"<b>⏱ Аптайм:</b> {uptime}",
         ))
+        base = (
+            base
+            .replace(E_CHART, "📊")
+            .replace(E_CPU, "⚡")
+            .replace(E_RAM, "💾")
+        )
         expanded = (
             expanded_plain
             .replace("🧩", E_CPU)
