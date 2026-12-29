@@ -1,6 +1,9 @@
 import os
 import platform
+import re
+import shutil
 import socket
+import subprocess
 import sys
 import time
 from io import BytesIO
@@ -31,6 +34,69 @@ def _cpu_frequency():
     if not frequency:
         return "недоступна"
     return f"{frequency.current:.0f} MHz (min {frequency.min:.0f}, max {frequency.max:.0f})"
+
+
+def _cpu_model():
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as source:
+            for line in source:
+                if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                    return line.split(":", 1)[1].strip()
+    except (OSError, UnicodeError):
+        pass
+    return platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "недоступна")
+
+
+def _gpu_info():
+    nvidia_smi = shutil.which("nvidia-smi")
+    if nvidia_smi:
+        try:
+            result = subprocess.run(
+                [nvidia_smi, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=3, check=False,
+            )
+            rows = [row.strip() for row in result.stdout.splitlines() if row.strip()]
+            if rows:
+                return " | ".join(rows[:4])
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    lspci = shutil.which("lspci")
+    if lspci:
+        try:
+            result = subprocess.run([lspci], capture_output=True, text=True, timeout=3, check=False)
+            rows = [row for row in result.stdout.splitlines() if re.search(r"vga|3d controller|display", row, re.I)]
+            if rows:
+                return " | ".join(row.split(": ", 1)[-1] for row in rows[:4])
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "недоступна"
+
+
+def _cpu_stats():
+    stats = psutil.cpu_stats()
+    return f"ctx {stats.ctx_switches:,} | irq {stats.interrupts:,} | softirq {stats.soft_interrupts:,}"
+
+
+def _cpu_flags():
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as source:
+            for line in source:
+                if line.lower().startswith(("flags", "features")) and ":" in line:
+                    flags = line.split(":", 1)[1].split()
+                    return ", ".join(flags[:18]) + ("…" if len(flags) > 18 else "")
+    except (OSError, UnicodeError):
+        pass
+    return "недоступны"
+
+
+def _network_info():
+    rows = []
+    for name, addresses in psutil.net_if_addrs().items():
+        values = [address.address for address in addresses if address.family in (socket.AF_INET, socket.AF_INET6)]
+        if values:
+            rows.append(f"{name}: {', '.join(values)}")
+    return "\n".join(rows[:8]) or "недоступны"
 
 
 def _load_average():
@@ -137,6 +203,10 @@ async def main(app: Client, mod: Module):
         memory = psutil.virtual_memory()
         swap = psutil.swap_memory()
         disk = psutil.disk_usage(os.path.abspath(os.sep))
+        cpu_usage = psutil.cpu_percent()
+        cpu_times = psutil.cpu_times_percent()
+        disk_io = psutil.disk_io_counters()
+        network_io = psutil.net_io_counters()
         cpu_count = psutil.cpu_count(logical=True) or 0
         physical_cpu_count = psutil.cpu_count(logical=False) or 0
 
@@ -157,6 +227,15 @@ async def main(app: Client, mod: Module):
         )
 
         expanded = (
+            f"CPU model: {_cpu_model()}\n"
+            f"GPU: {_gpu_info()}\n"
+            f"CPU stats: {_cpu_stats()}\n"
+            f"CPU flags: {_cpu_flags()}\n"
+            f"CPU time: user {cpu_times.user:.1f}% | system {cpu_times.system:.1f}% | idle {cpu_times.idle:.1f}%\n"
+            f"RAM available: {_size(memory.available)} | cached: {_size(getattr(memory, 'cached', 0))}\n"
+            f"Network: ↑ {_size(network_io.bytes_sent)} | ↓ {_size(network_io.bytes_recv)} | packets: {network_io.packets_sent:,}/{network_io.packets_recv:,}\n"
+            f"Disk I/O: read {_size(disk_io.read_bytes)} | write {_size(disk_io.write_bytes)}\n"
+            f"Interfaces:\n{_network_info()}\n"
             "<b>Расширенная информация</b>\n\n"
             f"🌐 Hostname: {socket.gethostname()}\n"
             f"🧬 Kernel: {platform.platform()}\n"
@@ -176,15 +255,19 @@ async def main(app: Client, mod: Module):
             f"🧩 Архитектура: {platform.architecture()[0]}"
         )
 
-        text = f"{base}\n\n{bq(expanded, True)}"
-        if len(text) > 4096:
-            text = await paste(text)
-        await msg.edit(text)
+        expanded = bq(expanded, expandable=True, escape_html=False)
+        text = f"{base}\n\n{expanded}"
 
         chart = _system_chart((
-            ("CPU", psutil.cpu_percent()),
+            ("CPU", cpu_usage),
             ("RAM", memory.percent),
             ("Swap", swap.percent),
             ("Disk", disk.percent),
         ))
-        await msg.reply_photo(chart, caption="📊 График текущей загрузки системы")
+        if len(text) > 1024:
+            full_report = await paste(text)
+            caption = f"{base}\n\nПолный отчёт: {full_report}"
+        else:
+            caption = text
+        await msg.reply_photo(chart, caption=caption[:1024])
+        await msg.delete()
