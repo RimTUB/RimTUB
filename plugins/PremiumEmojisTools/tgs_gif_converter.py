@@ -113,9 +113,11 @@ async def process_tgs_file(
                 await download_gif(session, download_url, out_gif_path)
 
 
-from PIL import Image, ImageSequence
-
 def crop_gif_to_square(gif_path, out_path):
+    from PIL import Image, ImageSequence
+    import imageio.v2 as imageio
+    import numpy as np
+
     img = Image.open(gif_path)
 
     w, h = img.size
@@ -126,18 +128,21 @@ def crop_gif_to_square(gif_path, out_path):
     right = left + side
     bottom = top + side
 
-    frames = []
-    durations = []
-    disposals = []
-
-    for frame in ImageSequence.Iterator(img):
-        cropped_frame = frame.crop((left, top, right, bottom)).convert("RGBA")
-        frames.append(cropped_frame)
-        durations.append(frame.info.get("duration", 100))
-        disposals.append(frame.info.get("disposal", 2)) 
-
-
-    frames[0].save(out_path, save_all=True, append_images=frames[1:], loop=0, duration=durations, disposal=2)
+    writer = imageio.get_writer(out_path, mode="I", loop=0)
+    try:
+        for frame in ImageSequence.Iterator(img):
+            duration = frame.info.get("duration", 100)
+            cropped = frame.crop((left, top, right, bottom)).convert("RGBA")
+            try:
+                writer.append_data(
+                    np.asarray(cropped),
+                    meta={"duration": max(duration, 1) / 1000},
+                )
+            finally:
+                cropped.close()
+    finally:
+        writer.close()
+        img.close()
 
     return out_path
 
@@ -151,11 +156,12 @@ async def convert(path, out_path, loading, api_data):
     
     await process_tgs_file(path, json_path, watermarked_path, 512*2, 512, 3, 30, update_delay=3, loading=loading, api_data=api_data)
  
-    crop_gif_to_square(watermarked_path, out_path)
-    
-    try_(os.remove(path))
-    try_(os.remove(watermarked_path))
-    try_(os.remove(json_path))
+    try:
+        crop_gif_to_square(watermarked_path, out_path)
+    finally:
+        try_(os.remove(path))
+        try_(os.remove(watermarked_path))
+        try_(os.remove(json_path))
     
     return out_path
     

@@ -16,6 +16,15 @@ author: built-in (@RimMirK)
 sections:
     _:
         commands:
+            - names: [fms]
+              description: Найти идентификаторы премиум-эмодзи в сообщении
+
+            - names: [emj, emjs]
+              description: Показать HTML и Python-представление премиум-эмодзи
+
+            - names: [et]
+              description: Заменить текстовые эмодзи на премиум-эмодзи
+
             - names: [set_gef_api_data]
               description: Установить апи данные (https://html5animationtogif.com/apikey_detail)
               arguments:
