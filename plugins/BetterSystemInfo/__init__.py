@@ -1,3 +1,5 @@
+from utils import *
+
 import os
 import platform
 import re
@@ -13,7 +15,7 @@ import psutil
 from PIL import Image, ImageDraw, ImageFont
 from pyrogram.types import Message
 
-from utils import Client, Module, bq
+
 
 
 def _size(value):
@@ -144,7 +146,7 @@ def _process_info():
 
 
 def _dashboard(metrics):
-    width, height = 1800, 620
+    width, height = 1800, 760
     bg, card, border = (11, 18, 32), (22, 32, 52), (51, 65, 85)
     white, muted = (241, 245, 249), (148, 163, 184)
     accents = ((56, 189, 248), (129, 140, 248), (244, 114, 182), (52, 211, 153))
@@ -157,10 +159,10 @@ def _dashboard(metrics):
     draw.text((70, 42), "RimTUB  ·  BETTER SYSTEM INFO", fill=white, font=title)
     draw.text((74, 105), datetime.now().strftime("%d.%m.%Y %H:%M:%S"), fill=muted, font=small)
 
-    card_width, card_height = 395, 190
+    card_width, card_height = 810, 220
     for index, (name, value) in enumerate(metrics):
-        x = 70 + (index % 4) * 425
-        y = 170
+        x = 70 + (index % 2) * 850
+        y = 170 + (index // 2) * 270
         color = accents[index]
         draw.rounded_rectangle((x, y, x + card_width, y + card_height), radius=22, fill=card, outline=border, width=2)
         draw.text((x + 25, y + 22), name, fill=white, font=heading)
@@ -177,6 +179,20 @@ def _dashboard(metrics):
 
 
 async def main(app: Client, mod: Module):
+    @mod.callback("bsinfo_full")
+    async def show_full_info(call: C):
+        key = f"bsinfo:{call.message.chat.id}:{call.message.id}"
+        report = mod.st.get(key)
+        if not report:
+            return await call.answer("Отчёт устарел, запусти .bsinfo ещё раз", show_alert=True)
+        await call.answer("Отправляю полный отчёт")
+        for offset in range(0, len(report), 4096):
+            await app.send_message(
+                call.message.chat.id,
+                report[offset:offset + 4096],
+                reply_to_message_id=call.message.id if offset == 0 else None,
+            )
+
     @mod.cmd("bsinfo")
     async def better_system_info(_, msg: Message):
         started = time.perf_counter()
@@ -212,27 +228,29 @@ async def main(app: Client, mod: Module):
             f"GPU: {_short(_gpu_info())}",
             f"Frequency: {frequency.current:.0f} MHz" if frequency else "Frequency: n/a",
             f"Load: {_load_average()} · temperature: {_short(_temperatures())}",
+            f"CPU time: user {cpu_times.user:.1f}% · system {cpu_times.system:.1f}% · idle {cpu_times.idle:.1f}%",
+            f"CPU flags: {_cpu_flags()}",
             "",
-            "<b>Runtime</b>",
-            f"Host: {socket.gethostname()} · kernel: {_short(platform.platform())}",
+            "<b>Memory and storage</b>",
+            f"RAM available: {_size(memory.available)} · cached: {_size(getattr(memory, 'cached', 0))}",
             f"Swap: {_size(swap.used)}/{_size(swap.total)} ({swap.percent:.1f}%)",
-            f"Network: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)}",
             f"Disk I/O: R {_size(disk_io.read_bytes)} · W {_size(disk_io.write_bytes)}",
+            f"Disks: {'; '.join(_disks())}",
+            "",
+            "<b>Runtime and network</b>",
+            f"Host: {socket.gethostname()} · kernel: {_short(platform.platform())}",
+            f"Boot: {datetime.fromtimestamp(psutil.boot_time()).strftime('%d.%m.%Y %H:%M:%S')}",
+            f"Network: ↑ {_size(network_io.bytes_sent)} · ↓ {_size(network_io.bytes_recv)} · packets {network_io.packets_sent:,}/{network_io.packets_recv:,}",
+            f"Interfaces: {'; '.join(_network_interfaces())}",
             f"Processes: {len(psutil.pids())} · ping: {f'{ping:.1f} ms' if ping is not None else 'error'}",
+            f"RimTUB: {_process_info()}",
+            f"Executable: {sys.executable}",
+            f"Working directory: {os.getcwd()}",
         ))
         expanded = bq(expanded_plain, expandable=True, escape_html=False)
         report = f"{base}\n\n{expanded}"
         chart = _dashboard((('CPU', cpu), ('RAM', memory.percent), ('Swap', swap.percent), ('Disk', disk.percent)))
-        caption = report
-        if len(caption) > 1024:
-            compact = "\n".join((
-                "<b>Hardware</b>",
-                f"CPU: {_short(_cpu_model())}",
-                f"GPU: {_short(_gpu_info())}",
-                f"Frequency: {frequency.current:.0f} MHz" if frequency else "Frequency: n/a",
-                f"Load: {_load_average()}",
-            ))
-            compact = compact[:500]
-            caption = f"{base}\n\n{bq(compact, expandable=True, escape_html=False)}"
-        await msg.reply_photo(chart, caption=caption)
+        buttons = await mod.prepare_buttons(Buttons([[Button("Показать всё", callback_data="bsinfo_full")]]))
+        photo = await msg.reply_photo(chart, caption=base, reply_markup=buttons)
+        mod.st.set(f"bsinfo:{photo.chat.id}:{photo.id}", report)
         await msg.delete()
